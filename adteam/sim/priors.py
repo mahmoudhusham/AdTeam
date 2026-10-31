@@ -101,13 +101,21 @@ class Priors:
     def objective(self, obj: str) -> dict[str, float]:
         return {"cpm": 1.0, "ctr": 1.0, "cvr": 1.0, **self.objective_adjust.get(obj, {})}
 
-    def region(self, country: str) -> float:
+    def region_key(self, country: str) -> str:
         key = (country or "").strip().upper()
         aliases = {"UNITED STATES": "US", "USA": "US", "UNITED KINGDOM": "GB", "SAUDI ARABIA": "SA",
                    "UNITED ARAB EMIRATES": "AE", "UAE": "AE", "EGYPT": "EG", "GERMANY": "DE",
                    "FRANCE": "FR", "CANADA": "CA", "AUSTRALIA": "AU", "INDIA": "IN", "BRAZIL": "BR"}
-        key = aliases.get(key, key)
+        return aliases.get(key, key)
+
+    def region(self, country: str) -> float:
+        key = self.region_key(country)
         return float(self.region_cpm.get(key, self.region_cpm.get("default", 1.0)))
+
+    def region_blend(self, countries: list[str]) -> float:
+        """One CPM multiplier for a campaign that targets several countries (equal weights)."""
+        cs = [c for c in countries if c] or [""]
+        return float(np.mean([self.region(c) for c in cs]))
 
 
 def benchmarks_path() -> Path:

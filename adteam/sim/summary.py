@@ -55,7 +55,56 @@ def plain_summary(sim: dict, product: Product) -> str:
         lines.append(
             f"- {plat}: {likely(m['conversions'])} sales/sign-ups, spend {fmt_num(m['spend']['p50'], 'money', cur)}"
         )
+    lines += [f"- {x}" for x in v2_lines(sim, cur)]
     tops = sim.get("top_assumptions") or []
     if tops:
         lines.append("What moves the result most: " + "; ".join(a["label"] for a in tops))
     return "\n".join(lines)
+
+
+def v2_lines(sim: dict, cur: str = "USD") -> list[str]:
+    """Plain-language bullets for the P4 parts of a simulation (optimization, earned reach, creative)."""
+    out: list[str] = []
+    opt = sim.get("optimization") or {}
+    if opt.get("applied"):
+        d, mv = opt["decision"], opt["decision"].get("move")
+        what = []
+        if mv:
+            what.append(f"move about {fmt_num(mv['amount'], 'money', cur)} from {mv['from']} to {mv['to']}")
+        if d.get("rotate"):
+            what.append("show the best-ranked ad more on " + ", ".join(d["rotate"]))
+        w, wo = opt["with"]["conversions"], opt["without"]["conversions"]
+        out.append(
+            f"Mid-flight check on day {opt['day']}: {' and '.join(what)}. Sales or sign-ups: "
+            f"{likely(w)} with the change vs {likely(wo)} without (better in {opt['better_in']:.0%} of the "
+            "simulated launches)."
+        )
+    elif opt.get("reason"):
+        out.append(f"Mid-flight check: {opt['reason']}")
+    er = sim.get("earned") or {}
+    if er.get("creators"):
+        c = er["creators"]
+        out.append(
+            f"Creators ({c['count']}, fees about {fmt_num(c['fees'], 'money', cur)}, not in the ad budget): "
+            f"{likely(c['reach'])} people reached, {likely(c['conversions'])} sales via their codes."
+        )
+    if er.get("organic"):
+        o = er["organic"]
+        out.append(
+            f"Organic and press: {likely(o['reach'])} people reached; a small chance "
+            f"({o['breakout_chance']:.1%}) of a breakout that reaches far more."
+        )
+    ai = sim.get("all_in") or {}
+    if ai.get("conversions"):
+        out.append(f"All together (ads + creators + organic): {likely(ai['conversions'])} sales or sign-ups"
+                   + (f", cost per sale {likely(ai['cpa'], 'money', cur)}." if ai.get("cpa") else "."))
+    cr = sim.get("creative") or {}
+    pn = cr.get("panel")
+    if pn:
+        out.append(f"Simulated audience panel: average purchase intent {pn['mean_intent']:.1f} out of 5 "
+                   f"(changes the sale rate by x{pn['cvr_mult']:.2f}).")
+        for x in pn.get("objections", [])[:2]:
+            out.append(f"Objection from a simulated {x['segment']} persona: \"{x['reaction']}\"")
+    if (cr.get("validation") or {}).get("plain"):
+        out.append(cr["validation"]["plain"])
+    return out

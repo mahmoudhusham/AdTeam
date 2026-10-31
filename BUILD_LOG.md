@@ -8,7 +8,7 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 - [x] P1 Ugly end-to-end (text, CLI) (2026-10-31)
 - [x] P2 App shell + GUI v1 (2026-10-31) → **demo stop: waiting for the human**
 - [x] P3 Full team (2026-10-31)
-- [ ] P4 Simulator v2
+- [~] P4 Simulator v2 (2026-11-01): built and tested; **open: `reports/validation.md` needs the Upworthy dataset (download not yet approved)**
 - [ ] P5 Learning loop + team experiment
 - [ ] P6 Video
 - [ ] P7 Ship it → **final demo stop**
@@ -32,6 +32,10 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 | 2026-10-31 | P3: compliance finding ids are content hashes; checks re-run after every edit, new version and export | A human tick covers exactly what was reviewed, and a banned word typed in later can't reach an export. |
 | 2026-10-31 | P3: the Retrospective role makes no LLM call yet (it writes `learnings_applied.md` and hypotheses from the Analyst's output) | The learnings ledger and retrieval are P5. Until then, in full17 the "Retrospective Lead" acts like a code step. |
 | 2026-10-31 | From P4: lean mode. Spec/UI review subagents run only at the P7 demo stop; few subagents; sampled screenshots; one session per phase | The user asked to cut credit use (approved after P3). Automated tests (pytest, E2E with the no-horizontal-scroll check) still run every phase. This deviates from §15.3's per-phase review. |
+| 2026-11-01 | P4: MLflow via `mlflow-skinny` + `alembic` with a SQLite store (`<appdata>/mlflow.db`); fake-LLM runs and the demo skip logging | MLflow 3 disables the file store; first-use DB setup takes ~30 s, too slow for the demo. No tracker UI in skinny; `mlflow ui` needs the full package (P7). |
+| 2026-11-01 | P4: ranker uses the strategic-tier model, panel the worker tier; ranker multiplier is the geometric mean of the variants (plan rotates all evenly), the best-ranked variant is the upside used by mid-flight optimization | Keeps the bounded x0.7-1.4 effect honest. |
+| 2026-11-01 | P4: creators and organic reach are reported beside, not inside, paid totals; `all_in` adds them with creator fees | Free reach must not flatter paid CPA. |
+| 2026-11-01 | P4: total reach now de-duplicates across platforms; multi-country CPM is the equal-weight blend | Fixes two P1/P0 known issues. |
 
 ## Phase reports
 
@@ -205,3 +209,23 @@ The review fixes are done on the backend side: answering a decision after a paus
 - What-if sliders are P4; video is P6.
 
 **Credit note:** P3 used three subagent runs (frontend about 840K tokens across rounds, two reviewers about 300K). The user asked about lowering credit use; see the proposal in the session. It's not applied until they agree.
+
+### P4 Simulator v2 - 2026-11-01
+**Built:**
+- **Simulator:** seasonality (CPM by flight date and region), per-day pacing, cross-platform reach de-duplication, multi-country CPM blend.
+- **Creative ranker** (`sim/ranker.py`): plain pairwise LLM comparisons in random order, Bradley-Terry scores, CTR multiplier bounded x0.7-1.4.
+- **Audience panel** (`sim/panel.py`): personas from the research segments write free-text reactions; Semantic Similarity Rating (embeddings vs. anchor statements, softmax) gives a 1-5 intent distribution; it changes CVR only (bounded x0.7-1.3) and surfaces objections. New `llm/embed.py` (Ollama or a hashed fake).
+- **Earned reach** (`sim/earned.py`): creator module (tier followers x (1 - fake share) x reach rate, tracked-code conversions, fees parsed from the partner card) and a heavy-tailed organic/PR draw with a breakout chance.
+- **Mid-flight optimization** (`sim/optimize.py`): the decision uses only the interim medians; budget moves from the costliest to the cheapest channel, creative rotates to the best-ranked ad; with vs. without on the same draws.
+- **Validation harness** (`sim/validate.py`, `adteam validate-ranker --csv ...`): Kendall tau and top-1 against random on Upworthy tests, written to `reports/validation.md/json`; every campaign quotes the score in plain words (or says it hasn't been tested).
+- **MLflow** (`experiments.py`): each real run logs params, P10/P50/P90 metrics and the report.
+- **GUI:** Results tab gets what-if sliders (budget, days, channel split; `POST /api/campaigns/{id}/whatif`, numpy only, nothing saved), the mid-flight comparison, creators and press, and the ranking and panel block with the validation sentence. Report and Analyst prompt include the same facts.
+
+**Acceptance:** `pytest`: 104 passed (21 new in `tests/test_p4.py`, plus an API what-if test). E2E: 5 passed (now moves a what-if slider). Frontend: lint clean, 30 Vitest, build OK. What-if recompute is well under 1 s. A campaign appears in MLflow (tested).
+
+**Not done / known issues:**
+- `reports/validation.md` does not exist yet: it needs the Upworthy Research Archive packages CSV (OSF `osf.io/jd64p`, download needs the user's OK) and a long local-model run.
+- Real-model timing with ranker and panel is not measured; the Speed preset (29.6 min before) will go over 30 min by a few minutes.
+- No "Open experiment tracker" button yet (needs the full mlflow package; P7).
+- Priors are still unverified vendor ranges.
+- An `adteam serve` process was already running and locks `adteam.exe`, so `uv sync` fails; mlflow-skinny and alembic were installed with `uv pip` and declared in `pyproject.toml`. Use `uv run --no-sync` until that process is stopped.

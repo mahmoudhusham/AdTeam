@@ -201,14 +201,56 @@ export interface SimSummary {
     cumulative_conversions: Record<'p10' | 'p50' | 'p90', number[]>;
   };
   top_assumptions: { driver: string; label: string; low: number; high: number }[];
+  sensitivity?: SensitivityRow[];
+  optimization?: Optimization;
+  earned?: {
+    creators: { count: number; fees: number; reach: Range; conversions: Range } | null;
+    organic: {
+      reach: Range;
+      conversions: Range;
+      breakout_chance: number;
+      strength: number;
+      p99_reach: number;
+    };
+  };
+  all_in?: Record<string, Range>;
+  creative?: {
+    ranking: Record<string, { order: number[]; multipliers: number[]; texts: string[]; ctr_mult: number }>;
+    panel: {
+      mean_intent: number;
+      cvr_mult: number;
+      intent_distribution: number[];
+      objections: { segment: string; reaction: string }[];
+      likes: { segment: string; reaction: string }[];
+      note: string;
+    } | null;
+    validation: { plain: string };
+  };
   meta: {
     draws: number;
     days: number;
     currency: string;
     price: number | null;
     assumptions_fixed: string[];
+    budget?: number;
+    shares?: Record<string, number>;
+    season_peak?: number;
+    what_if?: boolean;
+    notes?: string[];
   };
 }
+
+export type Optimization =
+  | { applied: false; reason: string }
+  | {
+      applied: true;
+      day: number;
+      decision: { day: number; move: { from: string; to: string; amount: number } | null; rotate: string[] };
+      without: { conversions: Range; cpa: Range | null };
+      with: { conversions: Range; cpa: Range | null };
+      uplift_pct: Range;
+      better_in: number;
+    };
 
 export interface Segment {
   name: string;

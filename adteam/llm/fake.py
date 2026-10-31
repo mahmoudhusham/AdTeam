@@ -405,7 +405,30 @@ def _compliance_review(c: _C) -> dict:
     }
 
 
+def _pick(c: _C) -> dict:
+    import hashlib
+
+    h = hashlib.md5((str(c.get("a")) + "|" + str(c.get("b"))).encode()).digest()[0]
+    return {"winner": "A" if h % 2 == 0 else "B"}
+
+
+_REACTIONS = [
+    "I love this, it looks exactly like what I need and I would buy it right away.",
+    "Looks good, I would probably buy it if the price is fair.",
+    "Not sure. Maybe, but I would need to think about it.",
+    "I am not convinced and probably would not buy this.",
+    "Not interested at all, this is not for me and I would ignore it.",
+]
+
+
+def _reaction(c: _C) -> dict:
+    i = int(c.get("persona_index", 0))
+    return {"reaction": _REACTIONS[(i * 2) % len(_REACTIONS)]}
+
+
 BUILDERS: dict[str, Any] = {
+    "Pick": _pick,
+    "Reaction": _reaction,
     "Critique": _critique,
     "ConceptCritique": _concept_critique,
     "LandingEmail": _landing_email,

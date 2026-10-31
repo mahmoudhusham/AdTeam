@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Compliance, PlatformCopy } from './types';
 import {
+  rebalance,
   buildAllCopyText,
   complianceItems,
   dayDate,
@@ -111,5 +112,19 @@ describe('small helpers', () => {
       { day: 1, p50: 2, band: [1, 3] },
       { day: 2, p50: 4, band: [2, 6] },
     ]);
+  });
+});
+
+describe('rebalance', () => {
+  it('keeps shares adding up to 1 and spreads the rest in proportion', () => {
+    const out = rebalance({ a: 0.5, b: 0.3, c: 0.2 }, 'a', 0.8);
+    expect(out.a).toBeCloseTo(0.8);
+    expect(out.b + out.c).toBeCloseTo(0.2);
+    expect(out.b / out.c).toBeCloseTo(1.5);
+  });
+  it('handles a lone channel and an all-zero rest', () => {
+    expect(rebalance({ a: 0.4 }, 'a', 0.2)).toEqual({ a: 1 });
+    const out = rebalance({ a: 1, b: 0, c: 0 }, 'a', 0.5);
+    expect(out.b).toBeCloseTo(0.25);
   });
 });

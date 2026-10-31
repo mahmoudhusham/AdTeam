@@ -231,3 +231,36 @@ def export_zip(cid: str):
             if f.is_file() and rel.parts[0] not in skip:
                 z.write(f, rel.as_posix())
     return FileResponse(out, filename=out.name, media_type="application/zip")
+
+
+@router.post("/{cid}/whatif")
+def whatif(cid: str, body: dict = Body(default={})):
+    """Re-simulate with a different budget split, budget or flight length. Numpy only, no AI call,
+    and nothing is saved: the stored results stay as the run left them."""
+    from adteam.sim.step import compute
+
+    c = _camp(cid)
+    arts = load_artifacts(Path(c.folder))
+    plan, sim = arts.get("media_plan"), arts.get("simulation")
+    if not plan or not sim:
+        raise HTTPException(409, "The simulation isn't ready yet.")
+    cr = sim.get("creative") or {}
+    try:
+        shares = {str(k): float(v) for k, v in (body.get("shares") or {}).items()}
+        budget = float(body["budget"]) if body.get("budget") is not None else None
+        days = int(body["days"]) if body.get("days") is not None else None
+    except (TypeError, ValueError) as e:
+        raise HTTPException(422, "Those numbers don't look right. Please check the sliders.") from e
+    if budget is not None:
+        budget = min(max(budget, 0.0), 1e9)
+    if days is not None:
+        days = min(max(days, 1), 365)
+    out = compute(
+        Product.model_validate(c.product), plan,
+        draws=int((sim.get("meta") or {}).get("draws") or 2000),
+        ranking=cr.get("ranking"), panel=cr.get("panel"),
+        partners=(arts.get("partners") or {}).get("partners"), pr_kit=arts.get("pr_kit"),
+        shares=shares or None, budget=budget, days=days,
+    )
+    out["meta"]["what_if"] = True
+    return out

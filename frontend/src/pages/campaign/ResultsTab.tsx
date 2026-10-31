@@ -1,5 +1,6 @@
 // Results (simulated): KPI tiles, a fan chart of cumulative sales, channel comparison and
 // what moves the result most. What-if sliders arrive in a later version.
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Area,
@@ -18,10 +19,12 @@ import { EmptyState } from '../../components/ui/misc';
 import { plainT } from '../../i18n';
 import type { TermId } from '../../lib/glossary';
 import { fmtMoney, fmtNum, METRIC_KINDS, platformName } from '../../lib/format';
-import type { Artifacts, CampaignDetail, Range } from '../../lib/types';
+import type { Artifacts, CampaignDetail, Range, SimSummary } from '../../lib/types';
 import { normalizeProduct } from '../../lib/wizard';
 import { fanRows } from '../../lib/workspace';
 import en from '../../locales/en.json';
+import { CreativeSection, EarnedSection, OptimizationSection } from './ResultsExtras';
+import { WhatIf } from './WhatIf';
 
 const KPIS: {
   metric: 'conversions' | 'reach' | 'impressions' | 'clicks' | 'cpa' | 'roas';
@@ -37,9 +40,11 @@ const KPIS: {
 
 export function ResultsTab({ campaign, arts }: { campaign: CampaignDetail; arts: Artifacts }) {
   const { t } = useTranslation();
-  const sim = arts.simulation;
+  const saved = arts.simulation;
+  const [override, setOverride] = useState<SimSummary | null>(null);
+  const sim = override ?? saved;
   const product = normalizeProduct(campaign.product);
-  if (!sim) return <EmptyState title={t('overview.noResults')} />;
+  if (!saved || !sim) return <EmptyState title={t('overview.noResults')} />;
   const cur = sim.meta?.currency || product.budget.currency;
   const tiles = KPIS.filter((k) => sim.total?.[k.metric]);
   const rows = fanRows(sim.daily);
@@ -58,6 +63,8 @@ export function ResultsTab({ campaign, arts }: { campaign: CampaignDetail; arts:
         <p className="text-sm text-muted">{t('results.intro')}</p>
         <HowSure />
       </div>
+
+      <WhatIf campaignId={campaign.id} base={saved} onResult={setOverride} />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {tiles.map((k) => (
@@ -196,7 +203,9 @@ export function ResultsTab({ campaign, arts }: { campaign: CampaignDetail; arts:
           </ol>
         </Section>
       </div>
-      <p className="text-sm text-muted">{t('results.whatIfLater')}</p>
+      {sim.optimization && <OptimizationSection opt={sim.optimization} cur={cur} />}
+      {sim.earned && <EarnedSection sim={sim} cur={cur} />}
+      {sim.creative && <CreativeSection creative={sim.creative} />}
     </div>
   );
 }

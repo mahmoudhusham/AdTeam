@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from adteam.outputs import SIM_BADGE, _w
-from adteam.sim.summary import KINDS, LABELS, fmt_num, likely
+from adteam.sim.summary import KINDS, LABELS, fmt_num, likely, v2_lines
 
 RATIONALE_ORDER = [
     ("brief", "Account Director"),
@@ -88,6 +88,9 @@ def build_report(ctx, artifacts: dict) -> str:
 | Measure | Low (P10) | Likely (P50) | High (P90) |
 |---|---|---|---|
 {kpi_rows}
+
+## Creators, press, mid-flight changes and how sure we are
+{chr(10).join('- ' + x for x in v2_lines(sim, cur)) or 'Nothing extra was simulated.'}
 
 ## The three assumptions that move the result most
 {tops}

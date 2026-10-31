@@ -19,7 +19,11 @@ from pathlib import Path
 
 from adteam.outputs import _w
 from adteam.report.markdown import build_report
-from adteam.sim.summary import KINDS, LABELS, fmt_num
+from adteam.sim.summary import KINDS, LABELS, fmt_num, v2_lines
+
+
+class _Skip(Exception):
+    pass
 
 
 def report_step(ctx, state) -> dict:
@@ -33,7 +37,21 @@ def report_step(ctx, state) -> dict:
         pdf = html_to_pdf(d / "report.html", d / "report.pdf")
     except Exception as e:  # noqa: BLE001 - the PDF can be made later from the Export tab
         ctx.say("report", "done", f"The PDF will be made when you export ({e}).")
-    return {"report": {"md": "report.md", "html": "report.html",
+    run_id = None
+    try:
+        from adteam.experiments import log_campaign
+
+        if ctx.backend == "fake":  # demos and tests: skip (MLflow's first-use setup takes ~30 s)
+            raise _Skip
+
+        run_id = log_campaign(ctx.settings.app_data_dir, d, ctx.product, a, preset=ctx.preset,
+                              team=ctx.team.preset, mode=ctx.mode,
+                              llm_name=ctx.backend or "")
+    except _Skip:
+        pass
+    except Exception as e:  # noqa: BLE001 - the experiment log is a bonus, never a blocker
+        ctx.say("report", "done", f"The experiment log was skipped ({type(e).__name__}).")
+    return {"report": {"mlflow_run": run_id, "md": "report.md", "html": "report.html",
                        "pdf": "report.pdf" if pdf else None, "charts": [c.name for c in charts]}}
 
 
@@ -162,6 +180,10 @@ def build_html(product, a: dict, charts: list[Path]) -> str:
                      "<table><tr><th>Measure</th><th>Low (P10)</th><th>Likely (P50)</th><th>High (P90)</th></tr>"
                      + rows + "</table>")
         parts += [_img(p) for p in charts]
+        extra = v2_lines(sim, cur)
+        if extra:
+            parts.append("<h3>Creators, press, mid-flight changes and how sure we are</h3>"
+                         + _ul(extra))
         tops = sim.get("top_assumptions") or []
         if tops:
             parts.append("<h3>The three assumptions that move the result most</h3><ol>" + "".join(

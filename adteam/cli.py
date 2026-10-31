@@ -97,3 +97,33 @@ def team_cmd(preset: str = typer.Option(None)) -> None:
 
 if __name__ == "__main__":
     app()
+
+
+@app.command("validate-ranker")
+def validate_ranker(
+    csv: Path = typer.Option(..., exists=True, help="Upworthy Research Archive packages CSV."),
+    n: int = typer.Option(60, help="How many headline tests to sample."),
+    llm: str = typer.Option("settings", help="'fake', 'ollama' or 'settings'."),
+    preset: str = typer.Option("balanced", help="speed | balanced | quality (picks the model and judgements per pair)."),
+) -> None:
+    """Backtest the creative ranker on real headline A/B tests -> reports/validation.md (§4.3)."""
+    from adteam.config import TierModel
+    from adteam.llm.base import make_llm
+    from adteam.sim.validate import run_validation
+
+    if preset not in PRESETS:
+        raise typer.BadParameter(f"Unknown preset {preset!r}")
+    settings = get_settings()
+    if llm == "ollama":
+        settings = settings.model_copy(update={"strategic": TierModel(provider="ollama", model="")})
+    model = make_llm(settings, "strategic", backend="fake" if llm == "fake" else None, preset=preset)
+    t0 = time.perf_counter()
+
+    def tick(i: int, total: int) -> None:
+        typer.echo(f"[{time.perf_counter() - t0:7.0f}s] test {i}/{total}")
+
+    res = run_validation(csv, model, n_tests=n, rounds=PRESETS[preset].ranker_rounds,
+                         meta={"model": model.name, "preset": preset,
+                               "dataset": f"Upworthy Research Archive ({csv.name})"}, on_test=tick)
+    typer.echo(f"Top-1 {res['top1_accuracy']:.1%} (random {res['random_top1']:.1%}), "
+               f"Kendall tau {res['kendall_tau']:.3f}. Wrote reports/validation.md")

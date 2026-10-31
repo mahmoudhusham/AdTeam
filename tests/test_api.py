@@ -236,3 +236,21 @@ def test_hand_edit_with_banned_word_blocks_export(client):
     assert r.status_code == 409
     arts = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()
     assert any("Guaranteed" in x["detail"] for x in arts["compliance"]["checks"] if x["status"] != "pass")
+
+
+def test_whatif_resimulates_instantly_and_saves_nothing(client):
+    cid = _done_campaign(client)
+    saved = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()["simulation"]
+    plats = list(saved["meta"]["shares"])
+    t0 = time.perf_counter()
+    r = client.post(f"/api/campaigns/{cid}/whatif", headers=auth(),
+                    json={"shares": {plats[0]: 0.9}, "budget": 9000, "days": 40})
+    assert r.status_code == 200 and time.perf_counter() - t0 < 1.5
+    alt = r.json()
+    assert alt["meta"]["what_if"] and alt["meta"]["days"] == 40 and alt["meta"]["budget"] == 9000
+    assert alt["meta"]["shares"][plats[0]] > saved["meta"]["shares"][plats[0]]
+    assert alt["creative"]["panel"] == saved["creative"]["panel"]  # same AI judgements, no new call
+    again = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()["simulation"]
+    assert again["meta"]["budget"] == saved["meta"]["budget"] and not again["meta"].get("what_if")
+    bad = client.post(f"/api/campaigns/{cid}/whatif", headers=auth(), json={"budget": "lots"})
+    assert bad.status_code == 422 and "sliders" in bad.json()["detail"]

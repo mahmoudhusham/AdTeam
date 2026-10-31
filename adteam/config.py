@@ -73,6 +73,7 @@ class Preset(BaseModel):
     partners: int
     mc_draws: int
     parallel: bool
+    ranker_rounds: int = 1  # judge each pair this many times (2 = both orders)
 
 
 PRESETS: dict[str, Preset] = {
@@ -123,6 +124,7 @@ PRESETS: dict[str, Preset] = {
         partners=5,
         mc_draws=4000,
         parallel=True,
+        ranker_rounds=2,
     ),
 }
 

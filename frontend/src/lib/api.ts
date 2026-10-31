@@ -10,6 +10,7 @@ import type {
   Estimate,
   ProgressEvent,
   Settings,
+  SimSummary,
   SystemInfo,
   TeamInfo,
 } from './types';
@@ -129,6 +130,8 @@ export const api = {
       'POST',
       `/api/campaigns/${id}/variants/${encodeURIComponent(platform)}`,
     ),
+  whatIf: (id: string, body: { shares?: Record<string, number>; budget?: number; days?: number }) =>
+    req<SimSummary>('POST', `/api/campaigns/${id}/whatif`, body),
   job: (id: string, jobId: string) => req<JobStatus>('GET', `/api/campaigns/${id}/jobs/${jobId}`),
 };
 

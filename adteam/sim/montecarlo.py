@@ -1,7 +1,8 @@
 """Delivery model + Monte Carlo (§4.2 B and G). Pure numpy; no LLM calls.
 
 Per channel and per draw:
-  impressions = spend / CPM x 1000 (capped by audience x frequency cap), paced evenly per day
+  impressions = spend / CPM x 1000 (capped by audience x frequency cap), paced per day;
+                CPM follows the seasonality curve of the flight dates
   reach       = N (1 - exp(-impressions / N))   over an addressable audience N
   frequency   = impressions / reach
   CTR decays with frequency: ctr x exp(-fatigue x max(freq - 1, 0))
@@ -12,6 +13,7 @@ Samples are drawn once and reused, so what-if changes re-run in milliseconds.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 
 import numpy as np
 
@@ -32,8 +34,10 @@ class Channel:
     budget: float
     objective: str = "launch"
     freq_cap_per_week: float = 3.0
-    ctr_mult: float = 1.0  # creative-quality multiplier (P4); 1.0 in P1
-    cvr_mult: float = 1.0  # audience-panel multiplier (P4); 1.0 in P1
+    ctr_mult: float = 1.0  # creative-quality multiplier from the ranker (bounded)
+    cvr_mult: float = 1.0  # audience-panel multiplier (bounded)
+    daily_budget: np.ndarray | None = None  # (days,) overrides the even pacing (mid-flight optimization)
+    daily_ctr_mult: np.ndarray | None = None  # (days,) extra CTR multiplier (creative rotation)
 
 
 @dataclass
@@ -42,8 +46,11 @@ class SimInput:
     days: int = 30
     price: float | None = None
     country: str = ""
+    countries: list[str] = field(default_factory=list)  # all target markets (CPM is blended)
     draws: int = 2000
     seed: int = 7
+    start: str = ""  # flight start, ISO date; drives seasonality
+    season: np.ndarray | None = None  # (days,) CPM multiplier per flight day
 
 
 @dataclass
@@ -60,7 +67,7 @@ class Samples:
 def draw_samples(priors: Priors, inp: SimInput) -> Samples:
     rng = np.random.default_rng(inp.seed)
     n = inp.draws
-    region = priors.region(inp.country)
+    region = priors.region_blend(inp.countries or [inp.country])
     s = Samples([], [], [], [], [])
     for ch in inp.channels:
         pp = priors.platform(ch.platform)
@@ -76,7 +83,7 @@ def draw_samples(priors: Priors, inp: SimInput) -> Samples:
 def quantile_samples(priors: Priors, inp: SimInput, q: dict[str, float] | None = None) -> Samples:
     """One deterministic 'draw' with every driver at a quantile (default the median)."""
     q = {d: 0.5 for d in DRIVERS} | (q or {})
-    region = priors.region(inp.country)
+    region = priors.region_blend(inp.countries or [inp.country])
     s = Samples([], [], [], [], [])
     for ch in inp.channels:
         pp = priors.platform(ch.platform)
@@ -99,6 +106,8 @@ class ChannelResult:
     conversions: np.ndarray
     daily_conversions: np.ndarray  # (draws, days)
     daily_clicks: np.ndarray
+    daily_spend: np.ndarray
+    audience: np.ndarray  # addressable audience per draw (for the cross-platform reach overlap)
 
 
 @dataclass
@@ -109,40 +118,78 @@ class SimResult:
     meta: dict = field(default_factory=dict)
 
     def total(self, attr: str) -> np.ndarray:
+        if attr == "reach":
+            return self.total_reach()
         return np.sum([getattr(c, attr) for c in self.channels], axis=0)
+
+    def total_reach(self) -> np.ndarray:
+        """Unique people reached across platforms, assuming platform audiences overlap at random
+        inside the biggest addressable audience (so two platforms never double-count everyone)."""
+        n_all = np.max([c.audience for c in self.channels], axis=0)
+        miss = np.prod([1.0 - np.clip(c.reach / n_all, 0.0, 1.0) for c in self.channels], axis=0)
+        return n_all * (1.0 - miss)
+
+
+def season_vector(priors: Priors, start: str, days: int, countries: list[str]) -> np.ndarray:
+    """CPM multiplier for each flight day (the biggest matching seasonal event wins)."""
+    out = np.ones(days)
+    try:
+        d0 = date.fromisoformat(start)
+    except ValueError:
+        return out
+    keys = {priors.region_key(c) for c in countries if c}
+    for ev in priors.seasonality:
+        if ev.get("regions") and not keys & set(ev["regions"]):
+            continue
+        for i in range(days):
+            day = d0 + timedelta(days=i)
+            a, b = str(ev["start"]), str(ev["end"])
+            hit = a <= day.isoformat() <= b if len(a) > 5 else a <= day.strftime("%m-%d") <= b
+            if hit:
+                out[i] = max(out[i], float(ev["cpm"]))
+    return out
 
 
 def simulate(inp: SimInput, samples: Samples) -> SimResult:
     days = max(int(inp.days), 1)
+    season = np.ones(days) if inp.season is None else np.asarray(inp.season, dtype=float)[:days]
     out: list[ChannelResult] = []
     for i, ch in enumerate(inp.channels):
-        cpm = np.maximum(samples.cpm[i], 1e-6)
+        cpm_d = np.maximum(samples.cpm[i], 1e-6)[:, None] * season[None, :]
         n_aud = np.maximum(samples.audience[i], 1.0)
-        budget = max(float(ch.budget), 0.0)
-        imp_wanted = budget / cpm * 1000.0
+        budget_d = (np.full(days, max(float(ch.budget), 0.0) / days) if ch.daily_budget is None
+                    else np.maximum(np.asarray(ch.daily_budget, dtype=float), 0.0))
+        wanted = budget_d[None, :] / cpm_d * 1000.0
         max_imp = n_aud * ch.freq_cap_per_week * days / 7.0
-        imp = np.minimum(imp_wanted, max_imp)
-        spend = imp * cpm / 1000.0
-        daily = np.repeat((imp / days)[:, None], days, axis=1)
+        total = wanted.sum(axis=1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            scale = np.where(total > max_imp, max_imp / np.where(total > 0, total, 1.0), 1.0)
+        daily = wanted * scale[:, None]
+        imp = daily.sum(axis=1)
+        daily_spend = daily * cpm_d / 1000.0
         cum = np.cumsum(daily, axis=1)
         reach_cum = n_aud[:, None] * (1.0 - np.exp(-cum / n_aud[:, None]))
         with np.errstate(divide="ignore", invalid="ignore"):
             freq = np.where(reach_cum > 0, cum / reach_cum, 0.0)
         ctr0 = np.clip(samples.ctr[i] * ch.ctr_mult, 0, 1)[:, None]
-        ctr_t = ctr0 * np.exp(-samples.fatigue[i][:, None] * np.maximum(freq - 1.0, 0.0))
+        if ch.daily_ctr_mult is not None:
+            ctr0 = ctr0 * np.asarray(ch.daily_ctr_mult, dtype=float)[None, :days]
+        ctr_t = np.clip(ctr0, 0, 1) * np.exp(-samples.fatigue[i][:, None] * np.maximum(freq - 1.0, 0.0))
         clicks_t = daily * ctr_t
         cvr = np.clip(samples.cvr[i] * ch.cvr_mult, 0, 1)[:, None]
         conv_t = clicks_t * cvr
         out.append(
             ChannelResult(
                 platform=ch.platform,
-                spend=spend,
+                spend=daily_spend.sum(axis=1),
                 impressions=imp,
                 reach=reach_cum[:, -1],
                 clicks=clicks_t.sum(axis=1),
                 conversions=conv_t.sum(axis=1),
                 daily_conversions=conv_t,
                 daily_clicks=clicks_t,
+                daily_spend=daily_spend,
+                audience=n_aud,
             )
         )
     return SimResult(out, days, inp.price)

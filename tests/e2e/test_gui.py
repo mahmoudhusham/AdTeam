@@ -152,6 +152,14 @@ def test_full_journey(page: Page, app_url: str):
     expect(page.get_by_test_id("fan-chart")).to_be_visible(timeout=T)
     expect(page.get_by_test_id("sim-badge").first).to_be_visible()
     shot(page, "20_workspace_results")
+    # what-if: moving a slider re-runs the estimate straight away
+    before = page.get_by_test_id("results-kpi-conversions").inner_text()
+    page.get_by_test_id("whatif-budget").fill(str(int(page.get_by_test_id("whatif-budget").get_attribute("max")) // 3 * 2))
+    expect(page.get_by_test_id("whatif-active")).to_be_visible(timeout=5_000)
+    expect(page.get_by_test_id("results-kpi-conversions")).not_to_have_text(before, timeout=5_000)
+    expect(page.get_by_test_id("optimization")).to_be_visible()
+    expect(page.get_by_test_id("ranker-validation")).to_contain_text(re.compile("ranker|headline", re.I))
+    page.get_by_role("button", name=re.compile("Back to the plan", re.I)).click()
 
     page.get_by_test_id("tab-learnings").click()
     expect(page.get_by_test_id("learnings-hypotheses")).to_be_visible(timeout=T)

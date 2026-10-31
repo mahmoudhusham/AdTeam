@@ -148,3 +148,18 @@ export function fanRows(
     band: [c.p10[i] ?? 0, c.p90[i] ?? 0] as [number, number],
   }));
 }
+
+/** Set one share to ``value`` and spread the rest over the others in proportion. */
+export function rebalance(
+  shares: Record<string, number>,
+  id: string,
+  value: number,
+): Record<string, number> {
+  const others = Object.keys(shares).filter((k) => k !== id);
+  const v = Math.min(Math.max(value, 0), 1);
+  if (!others.length) return { [id]: 1 };
+  const rest = others.reduce((a, k) => a + shares[k], 0);
+  const out: Record<string, number> = { [id]: v };
+  for (const k of others) out[k] = rest > 0 ? (shares[k] / rest) * (1 - v) : (1 - v) / others.length;
+  return out;
+}
