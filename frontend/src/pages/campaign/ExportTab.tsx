@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { CopyButton } from '../../components/CopyButton';
 import { Section } from '../../components/Section';
+import { SimBadge } from '../../components/Sim';
 import { Button } from '../../components/ui/button';
 import { Message } from '../../components/ui/misc';
 import { plainT } from '../../i18n';
@@ -107,7 +108,13 @@ export function ExportTab({ campaign, arts }: { campaign: CampaignDetail; arts: 
           />
         </Section>
       </div>
-      <p className="text-sm text-muted">{t('export.simNote')}</p>
+      <p
+        className="flex flex-wrap items-center gap-2 text-sm text-muted"
+        data-testid="export-sim-note"
+      >
+        <SimBadge />
+        {t('export.simNote')}
+      </p>
     </div>
   );
 }

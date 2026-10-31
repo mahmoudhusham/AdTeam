@@ -1,11 +1,17 @@
 // Plan: media plan timeline, budget split chart, line details and the social calendar.
+import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip as ChartTooltip } from 'recharts';
+import { IconDownload } from '../../components/icons';
 import { Section } from '../../components/Section';
 import { Term } from '../../components/Term';
 import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { EmptyState } from '../../components/ui/misc';
+import { useToast } from '../../components/ui/toast';
 import { plainT } from '../../i18n';
+import { download, fileUrl } from '../../lib/api';
+import { errorText } from '../../lib/queries';
 import { fmtMoney, percent, platformName } from '../../lib/format';
 import type { Artifacts, CampaignDetail } from '../../lib/types';
 import { flightDays, normalizeProduct } from '../../lib/wizard';
@@ -112,6 +118,7 @@ export function PlanTab({ campaign, arts }: { campaign: CampaignDetail; arts: Ar
                   innerRadius="55%"
                   outerRadius="90%"
                   stroke="var(--surface)"
+                  isAnimationActive={false}
                 >
                   {data.map((_, i) => (
                     <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
@@ -134,8 +141,10 @@ export function PlanTab({ campaign, arts }: { campaign: CampaignDetail; arts: Ar
                     />
                     {d.name}
                   </td>
-                  <td className="py-1.5 text-end tabular-nums">{d.value}%</td>
-                  <td className="py-1.5 text-end tabular-nums text-muted">
+                  <td className="py-1.5 ps-2 text-end whitespace-nowrap tabular-nums">
+                    {d.value}%
+                  </td>
+                  <td className="py-1.5 ps-2 text-end whitespace-nowrap tabular-nums text-muted">
                     {fmtMoney(d.money, cur)}
                   </td>
                 </tr>
@@ -244,6 +253,57 @@ export function PlanTab({ campaign, arts }: { campaign: CampaignDetail; arts: Ar
           </p>
         )}
       </Section>
+      <TrackingSection campaign={campaign} arts={arts} />
     </div>
+  );
+}
+
+function TrackingSection({ campaign, arts }: { campaign: CampaignDetail; arts: Artifacts }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const get = useMutation({
+    mutationFn: (name: string) => download(fileUrl(campaign.id, name), name),
+    onError: (e) => toast(errorText(e, t('export.failed')), 'danger'),
+  });
+  const tr = arts.tracking;
+  return (
+    <Section title={t('plan.tracking')} testId="tracking-section">
+      {tr ? (
+        <dl className="mb-3 grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="font-medium text-muted">{t('plan.trackingName')}</dt>
+            <dd className="font-mono text-sm break-all">{tr.campaign_name}</dd>
+          </div>
+          <div>
+            <dt className="font-medium text-muted">{t('plan.trackingLinks')}</dt>
+            <dd>{t('plan.trackingCount', { count: tr.rows })}</dd>
+          </div>
+        </dl>
+      ) : null}
+      <p className="text-sm leading-relaxed text-muted">
+        {t('plan.trackingIntro')} <Term id="utm" />
+      </p>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          data-testid="download-tracking-plan"
+          disabled={get.isPending}
+          onClick={() => get.mutate('tracking_plan.csv')}
+        >
+          <IconDownload className="size-4" /> {t('plan.downloadTracking')}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          data-testid="download-results-template"
+          disabled={get.isPending}
+          onClick={() => get.mutate('results_import_template.csv')}
+        >
+          <IconDownload className="size-4" /> {t('plan.downloadTemplate')}
+        </Button>
+      </div>
+      <p className="mt-2 text-xs text-muted">{t('plan.templateHint')}</p>
+    </Section>
   );
 }

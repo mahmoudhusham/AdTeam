@@ -172,7 +172,8 @@ def make_llm(
 
         return FakeLLM(usage=usage)
     if tm.provider in PAID_PROVIDERS and settings.max_spend_usd <= 0:
-        # TODO(P3): per-run cost estimate + "Needs you" spend approval card (§3, §7).
+        # TODO(P7): per-run cost estimate + "Needs you" spend approval card (§3, §7). Until then a
+        # paid tier simply refuses to run while the cap is 0 (the default).
         raise SpendCapError(
             "A paid cloud AI model is selected but your spending cap is 0. Raise the cap in "
             "Settings, or switch back to the free local AI engine."

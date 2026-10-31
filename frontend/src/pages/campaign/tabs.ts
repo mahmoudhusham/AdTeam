@@ -1,5 +1,6 @@
 export const WORKSPACE_TABS = [
   'overview',
+  'strategy',
   'ads',
   'plan',
   'partners',

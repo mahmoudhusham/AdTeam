@@ -87,11 +87,21 @@ export function ComplianceTab({ campaign, arts }: { campaign: CampaignDetail; ar
         {pending.length ? t('compliance.pendingHint') : t('compliance.allClearHint')}
       </Message>
 
-      {review && (review.summary || review.brand_voice_ok !== undefined) && (
+      {review && (
         <Section title={t('compliance.reviewTitle')}>
+          <p className="text-sm font-medium" data-testid="review-counts">
+            {t('compliance.reviewCounts', {
+              blocks: t('compliance.blocking', {
+                count: (review.flags ?? []).filter((f) => f.severity === 'block').length,
+              }),
+              warns: t('compliance.warnings', {
+                count: (review.flags ?? []).filter((f) => f.severity !== 'block').length,
+              }),
+            })}
+          </p>
           {review.summary && (
-            <p className="text-sm leading-relaxed" dir="auto">
-              {named(review.summary)}
+            <p className="mt-1 text-sm leading-relaxed text-muted" dir="auto">
+              {t('compliance.ownWords', { text: named(review.summary) })}
             </p>
           )}
           <p className="mt-2 text-sm">

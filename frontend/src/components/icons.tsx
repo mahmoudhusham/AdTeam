@@ -65,6 +65,11 @@ export const IconUpload = (p: P) => (
     <path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3" />
   </Svg>
 );
+export const IconDownload = (p: P) => (
+  <Svg {...p}>
+    <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />
+  </Svg>
+);
 export const IconPause = (p: P) => (
   <Svg {...p}>
     <path d="M9 5v14M15 5v14" />

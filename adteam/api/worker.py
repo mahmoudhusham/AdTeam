@@ -114,6 +114,9 @@ def run_variant_job(job: Job) -> None:
         arts.setdefault("copy", {})[plat] = new
         snapshot_artifacts(folder, arts)
         write_copy(folder, PlatformCopy.model_validate(new))
+        from adteam.compliance.refresh import refresh_compliance
+
+        refresh_compliance(folder, ctx.product)  # a new version is checked like the rest
         _set(job, status="done", finished=time.time())
         _event(camp.id, job.id, agent.id, "done", f"A new {plat.replace('_', ' ')} version is ready.")
     except AgentOutputError as e:

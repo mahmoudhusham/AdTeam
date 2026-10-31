@@ -337,6 +337,15 @@ def write_tracking(d: Path, plan: dict) -> None:
 STATUS_ICON = {"pass": "✅ Pass", "warn": "⚠️ Check", "block": "⛔ Blocked"}
 
 
+def _review_counts(rv: dict) -> str:
+    flags = rv.get("flags", [])
+    b = sum(1 for f in flags if f.get("severity") == "block")
+    w = len(flags) - b
+    if not flags:
+        return "The agent found no issues beyond the automatic checks."
+    return f"The agent raised {b} blocking issue(s) and {w} warning(s), listed below."
+
+
 def write_compliance(d: Path, report: dict, product: Product) -> None:
     rows = "\n".join(
         f"| {STATUS_ICON.get(c['status'], c['status'])} | {c['check']} | {c['detail']} | {c['fix']} |"
@@ -355,7 +364,9 @@ tick in AdTeam before the campaign can be exported.
 {rows}
 
 ## Compliance agent review
-{rv.get('summary', '')}
+{_review_counts(rv)}
+
+*In its own words:* {rv.get('summary', '')}
 
 Brand voice OK: {'yes' if rv.get('brand_voice_ok') else 'no'}
 

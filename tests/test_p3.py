@@ -167,3 +167,26 @@ def test_pdf_is_made(glowbrew, make_ctx, settings):
     ctx = make_ctx(glowbrew)
     _run(ctx, settings)
     assert (ctx.campaign_dir / "report.pdf").stat().st_size > 10_000
+
+
+def test_video_timecodes_are_not_claims(glowbrew):
+    a = {"copy": {"tiktok": {"variants": [{"hook": "h", "headline": "x", "primary_text": "y", "cta": "Shop"}],
+                             "video_script": "0-2s: hook. 2-8s: demo. 12-15s: logo. 0:03 cut."}}}
+    assert not [c for c in run_checks(glowbrew, a) if c["check"] == "Unsourced claim" and c["status"] != "pass"]
+
+
+def test_unverified_partner_cannot_claim_verified():
+    out = mark_unverified([{"name": "Home creator (archetype)", "kind": "creator", "tier": "micro",
+                            "outreach_draft": "#ad", "vetting": ["Verified: 2K-5K followers", "Check brand safety"]}])
+    assert not any(v.lower().startswith("verified") for v in out[0]["vetting"])
+    assert out[0]["vetting"][0].startswith("To verify")
+
+
+def test_finding_ids_are_stable_and_change_with_content(glowbrew):
+    a = {"copy": {"meta": {"variants": [{"hook": "x", "headline": "The best in the world", "primary_text": "y", "cta": "Shop"}]}}}
+    one = {c["check"] + c["detail"]: c["id"] for c in run_checks(glowbrew, a)}
+    two = {c["check"] + c["detail"]: c["id"] for c in run_checks(glowbrew, a)}
+    assert one == two
+    a["copy"]["meta"]["variants"][0]["headline"] = "Simply better mornings"
+    three = {c["id"] for c in run_checks(glowbrew, a)}
+    assert set(one.values()) != three

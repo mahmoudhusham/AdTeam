@@ -192,7 +192,7 @@ def creative_director(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         Concepts,
         f"Create {n} distinct creative concepts (territories) for the strategy, then pick the "
         f"best one (chosen_index, 0-based) and say why. {rules(ctx)}\n\n{d_strategy(a)}\n\n"
-        f"{d_messaging(a)}{feedback}",
+        f"{d_messaging(a)}{feedback}{critic_feedback(state, 'critic_concepts')}",
         message=f"The Creative Director is developing {n} creative concepts",
         context={"n_concepts": n},
     )
@@ -351,7 +351,11 @@ def critic_concepts(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
     notes = [n.model_dump() for n in c.notes if n.concept_index < len(concepts)]
     outputs.write_json(ctx.campaign_dir / "reviews" / "concept_critique.json", notes)
     outputs.write_concepts(ctx.campaign_dir, Concepts.model_validate(a["concepts"]), notes)
-    return {"concepts": {**a["concepts"], "critic_notes": notes}}
+    # Ask for new concepts only if even the best one is weak.
+    best = max((n["score"] for n in notes), default=5)
+    feedback = "\n".join(f"- {concepts[n['concept_index']]['title']}: {n['concerns']}" for n in notes)
+    return {"concepts": {**a["concepts"], "critic_notes": notes},
+            "_gate": {"revise": best < 3, "feedback": feedback}}
 
 
 def copywriter_landing(ctx: RunContext, agent: AgentSpec, a: dict) -> dict:

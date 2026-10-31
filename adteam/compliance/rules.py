@@ -8,6 +8,7 @@ Anything that is not ``pass`` needs a human tick in the GUI before export.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any
 
@@ -31,6 +32,8 @@ SUPERLATIVES = re.compile(r"\b(best|#1|number one|guaranteed|guarantee|cure[sd]?
                           r"risk[- ]free|100%|clinically proven|doctor[- ]recommended)\b", re.I)
 NUMBER = re.compile(r"(?<![\w.])(\$?\d[\d,.]*\s?(?:%|x|k|m|percent|times)?)", re.I)
 QUOTE_ATTRIB = re.compile(r"[\"“][^\"”]{8,}[\"”]\s*[-—–]\s*[A-Z]", re.U)
+TIMECODE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:-|–|to)\s*\d+(?:\.\d+)?\s*s(?:ec(?:onds?)?)?\b|"
+                      r"\b\d+(?:\.\d+)?\s*s(?:ec(?:onds?)?)?\b|\b\d{1,2}:\d{2}\b", re.I)
 DISCLOSURE = re.compile(r"#ad\b|paid partnership|sponsored|disclos", re.I)
 REGULATED = ("health", "supplement", "vitamin", "medical", "finance", "loan", "credit", "invest",
              "crypto", "alcohol", "beer", "wine", "spirits", "kids", "children", "baby", "gambling",
@@ -71,6 +74,8 @@ def _texts(a: dict) -> list[tuple[str, str, str | None]]:
         out.append(("press release", f"{kit.get('headline', '')} {kit.get('press_release', '')}", None))
     for i, p in enumerate((a.get("partners") or {}).get("partners", [])):
         out.append((f"outreach draft {i + 1}", p.get("outreach_draft", ""), None))
+        out.append((f"partner {i + 1} (why they fit)", p.get("fit_reason", ""), None))
+        out.append((f"partner {i + 1} (vetting)", " ".join(p.get("vetting", [])), None))
     return out
 
 
@@ -120,6 +125,10 @@ def mark_unverified(partners: list[dict]) -> list[dict]:
         if not DISCLOSURE.search(p.get("outreach_draft", "")):
             p["outreach_draft"] = (p.get("outreach_draft", "").rstrip() +
                                    "\n\nAny paid post must be clearly disclosed (#ad / Paid partnership).")
+        if not p["verified"]:
+            # A small model may write "Verified: 2K followers" for a partner nobody checked.
+            p["vetting"] = [re.sub(r"\bverified\b\s*:?", "To verify:", v, flags=re.I)
+                            for v in p.get("vetting", [])]
         p["draft_only"] = True
         out.append(p)
     return out
@@ -127,7 +136,10 @@ def mark_unverified(partners: list[dict]) -> list[dict]:
 
 def _item(i: int, check: str, status: str, detail: str, fix: str = "", where: str = "",
           platform: str | None = None) -> dict[str, Any]:
-    return {"id": f"c{i:02d}", "check": check, "status": status, "detail": detail, "fix": fix,
+    # Stable id from the finding itself: a human tick stays valid while the finding is
+    # unchanged, and any new or changed finding needs a fresh tick.
+    fid = "c" + hashlib.sha1(f"{check}|{status}|{detail}".encode()).hexdigest()[:10]
+    return {"id": fid, "check": check, "status": status, "detail": detail, "fix": fix,
             "where": where, "platform": platform, "needs_human": status != "pass"}
 
 
@@ -174,13 +186,18 @@ def run_checks(product: Product, a: dict) -> list[dict]:
 
     # 3. unsourced numbers, testimonials, awards
     flagged = []
+    seen: set[tuple[str, str]] = set()
     for where, text, plat in texts:
         if where.startswith("outreach") or where.startswith("press release"):
             continue
+        # Production timings ("0-2s", "12-15s", "0:03") aren't claims.
+        text = TIMECODE.sub(" ", text)
         for m in NUMBER.finditer(text):
             num = m.group(1).strip().lower().rstrip(".,")
             digits = re.sub(r"[^\d.]", "", num)
-            if digits and digits not in src and num not in src and len(digits) >= 1 and digits not in {"1", "2", "3"}:
+            if (digits and digits not in src and num not in src and digits not in {"0", "1", "2", "3"}
+                    and (where, digits) not in seen):
+                seen.add((where, digits))
                 flagged.append((where, num, plat))
         if QUOTE_ATTRIB.search(text) or re.search(r"\b(award[- ]winning|rated|reviews? say|customers say)\b", text, re.I):
             flagged.append((where, "a quote, review or award", plat))

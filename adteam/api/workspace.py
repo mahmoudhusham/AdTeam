@@ -53,8 +53,11 @@ def _read(p: Path, default):
 def workspace_extras(folder: Path) -> dict:
     """Human-side state shown next to the artifacts."""
     st = folder / "_state"
+    hist = _read(st / "text_history.json", [])
     return {"compliance_ticks": _read(st / "compliance_ticks.json", {}),
-            "asset_status": _read(st / "asset_status.json", {})}
+            "asset_status": _read(st / "asset_status.json", {}),
+            # text keys with edit history, so Undo still works after a reload
+            "text_can_undo": sorted({h["key"] for h in hist})}
 
 
 def pending_ticks(folder: Path) -> list[dict]:
@@ -142,6 +145,9 @@ def edit_text(cid: str, body: dict = Body(...)):
         outputs.write_pr_kit(folder, PRKit.model_validate(arts["pr_kit"]))
     if parts[0] == "landing_email":
         write_json(folder / "creative" / "copy" / "landing_email.json", arts["landing_email"])
+    from adteam.compliance.refresh import refresh_compliance
+
+    refresh_compliance(folder, Product.model_validate(c.product))
     return {"value": value, "can_undo": any(h["key"] == key for h in hist)}
 
 
@@ -185,6 +191,9 @@ def rebuild_report(c: Campaign) -> Path:
 def _check_export(c: Campaign) -> None:
     if c.status != "done":
         raise HTTPException(409, "The campaign isn't finished yet.")
+    from adteam.compliance.refresh import refresh_compliance
+
+    refresh_compliance(Path(c.folder), Product.model_validate(c.product))  # edits since the run
     pend = pending_ticks(Path(c.folder))
     if pend:
         raise HTTPException(409, f"{len(pend)} compliance item(s) still need your tick. "

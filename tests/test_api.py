@@ -219,3 +219,20 @@ def test_team_endpoint_marks_all_agents_active(client):
     for preset in ("lean11", "full17"):
         r = client.get(f"/api/team?preset={preset}", headers=auth())
         assert r.status_code == 200 and all(a["active"] for a in r.json()["agents"])
+
+
+def test_hand_edit_with_banned_word_blocks_export(client):
+    cid = _done_campaign(client)
+    arts = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()
+    for x in arts["compliance"]["checks"]:
+        if x["needs_human"]:
+            client.put(f"/api/campaigns/{cid}/compliance/{x['id']}", json={"ticked": True}, headers=auth())
+    assert client.get(f"/api/campaigns/{cid}/export/zip", headers=auth()).status_code == 200
+    plat = next(iter(arts["copy"]))
+    v = arts["copy"][plat]["variants"]
+    v[0]["headline"] = "Guaranteed results"  # an absolute claim typed in by a human
+    client.put(f"/api/campaigns/{cid}/copy/{plat}", json={"variants": v}, headers=auth())
+    r = client.get(f"/api/campaigns/{cid}/export/zip", headers=auth())
+    assert r.status_code == 409
+    arts = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()
+    assert any("Guaranteed" in x["detail"] for x in arts["compliance"]["checks"] if x["status"] != "pass")

@@ -132,6 +132,11 @@ export const api = {
   job: (id: string, jobId: string) => req<JobStatus>('GET', `/api/campaigns/${id}/jobs/${jobId}`),
 };
 
+/** URL of a file inside the campaign folder (GET /api/campaigns/:id/file?path=...). */
+export function fileUrl(id: string, relPath: string): string {
+  return `/api/campaigns/${id}/file?path=${encodeURIComponent(relPath)}`;
+}
+
 /** Fetch a file with the auth header and hand it to the browser as a download. */
 export async function download(path: string, fallbackName: string): Promise<void> {
   let res: Response;

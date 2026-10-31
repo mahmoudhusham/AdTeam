@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EditableText } from '../../components/EditableText';
-import { IconCheck, IconPencil, IconUndo, IconX } from '../../components/icons';
+import { IconCheck, IconDownload, IconPencil, IconUndo, IconX } from '../../components/icons';
 import { Term } from '../../components/Term';
 import { Badge } from '../../components/ui/badge';
 import { Button } from '../../components/ui/button';
@@ -13,7 +13,7 @@ import { Input, Textarea } from '../../components/ui/input';
 import { EmptyState } from '../../components/ui/misc';
 import { useToast } from '../../components/ui/toast';
 import { plainT } from '../../i18n';
-import { api } from '../../lib/api';
+import { api, download, fileUrl, saveBlob } from '../../lib/api';
 import { platformName } from '../../lib/format';
 import { errorText, keys } from '../../lib/queries';
 import type {
@@ -26,11 +26,38 @@ import type {
   Storyboard,
 } from '../../lib/types';
 import { cn, safeId } from '../../lib/utils';
-import { normalizeVariant, withPlatformNames } from '../../lib/workspace';
+import { buildAllCopyText, normalizeVariant, withPlatformNames } from '../../lib/workspace';
 import en from '../../locales/en.json';
 
 const pName = (id: string) => platformName(plainT, id, en.platforms);
 const named = (text: string) => withPlatformNames(text, en.platforms);
+const saveText = (text: string, name: string) =>
+  saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), name);
+const copyLabels = () => ({
+  version: (n: number) => plainT('ads.variant', { n }),
+  hook: plainT('ads.hook'),
+  headline: plainT('ads.headline'),
+  text: plainT('ads.primaryText'),
+  cta: plainT('ads.cta'),
+  hashtags: plainT('ads.hashtags'),
+});
+
+function landingEmailText(le: LandingEmail): string {
+  const L = (k: string) => plainT(`ads.${k}`);
+  return [
+    `== ${L('landingPage')} ==`,
+    `${L('landingHeadline')}: ${le.landing_headline}`,
+    `${L('landingSubhead')}: ${le.landing_subhead}`,
+    ...(le.landing_bullets ?? []).map((b) => `- ${b}`),
+    `${L('landingCta')}: ${le.landing_cta}`,
+    '',
+    `== ${L('email')} ==`,
+    `${L('emailSubject')}: ${le.email_subject}`,
+    `${L('emailPreview')}: ${le.email_preview}`,
+    '',
+    le.email_body,
+  ].join('\n');
+}
 
 export function AdsTab({ campaign, arts }: { campaign: CampaignDetail; arts: Artifacts }) {
   const { t } = useTranslation();
@@ -69,12 +96,22 @@ export function AdsTab({ campaign, arts }: { campaign: CampaignDetail; arts: Art
           onStatus={(index, s) => setAsset.mutate({ platform: p, index, status: s })}
         >
           {sbPlatform === p && sb && (
-            <StoryboardView sb={sb} plan={arts.video_plan} scrubbed={arts.storyboard_scrubbed} />
+            <StoryboardView
+              campaignId={campaign.id}
+              sb={sb}
+              plan={arts.video_plan}
+              scrubbed={arts.storyboard_scrubbed}
+            />
           )}
         </PlatformGroup>
       ))}
       {sb && !sbPlatform && (
-        <StoryboardView sb={sb} plan={arts.video_plan} scrubbed={arts.storyboard_scrubbed} />
+        <StoryboardView
+          campaignId={campaign.id}
+          sb={sb}
+          plan={arts.video_plan}
+          scrubbed={arts.storyboard_scrubbed}
+        />
       )}
       {arts.landing_email && <LandingEmailView campaignId={campaign.id} le={arts.landing_email} />}
     </div>
@@ -175,6 +212,8 @@ function PlatformGroup({
       old ? { ...old, copy: { ...(old.copy ?? {}), [platform]: r.copy as PlatformCopy } } : old,
     );
     setCanUndo(r.can_undo);
+    // Compliance is re-checked after every edit: refetch so new findings show up.
+    void qc.invalidateQueries({ queryKey: keys.artifacts(campaignId) });
   };
   const save = useMutation({
     mutationFn: (variants: AdVariant[]) => api.editCopy(campaignId, platform, { variants }),
@@ -224,6 +263,19 @@ function PlatformGroup({
             onClick={() => undo.mutate()}
           >
             <IconUndo /> {t('ads.undo')}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`download-${platform}`}
+            onClick={() =>
+              saveText(
+                buildAllCopyText({ [platform]: { ...pc, variants } }, pName, copyLabels()),
+                `${safeId(platform)}-ads.txt`,
+              )
+            }
+          >
+            <IconDownload className="size-4" /> {t('ads.download')}
           </Button>
           <Button
             variant="secondary"
@@ -428,18 +480,18 @@ function AdCard({
           </div>
         )}
       </figure>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="me-auto flex items-center gap-2 text-xs text-muted">
-          {t('ads.variant', { n: index + 1 })}
-          {status && (
-            <Badge
-              tone={status === 'approved' ? 'ok' : 'danger'}
-              data-testid={`status-${platform}-${index}`}
-            >
-              {status === 'approved' ? t('ads.approved') : t('ads.rejected')}
-            </Badge>
-          )}
-        </span>
+      <span className="flex min-h-6 items-center gap-2 text-xs text-muted">
+        {t('ads.variant', { n: index + 1 })}
+        {status && (
+          <Badge
+            tone={status === 'approved' ? 'ok' : 'danger'}
+            data-testid={`status-${platform}-${index}`}
+          >
+            {status === 'approved' ? t('ads.approved') : t('ads.rejected')}
+          </Badge>
+        )}
+      </span>
+      <div className="-mt-1 flex flex-wrap items-center gap-1.5 [&>button]:px-2.5">
         {editing ? (
           <>
             <Button size="sm" variant="secondary" onClick={onCancel}>
@@ -497,15 +549,18 @@ function AdCard({
 }
 
 function StoryboardView({
+  campaignId,
   sb,
   plan,
   scrubbed,
 }: {
+  campaignId: string;
   sb: Storyboard;
   plan: Artifacts['video_plan'];
   scrubbed?: string[];
 }) {
   const { t } = useTranslation();
+  const toast = useToast();
   const total = (sb.scenes ?? []).reduce((s, x) => s + (Number(x.duration_s) || 0), 0);
   return (
     <Card className="flex flex-col gap-4 p-5" data-testid="storyboard">
@@ -523,7 +578,22 @@ function StoryboardView({
             })}
           </p>
         </div>
-        <Badge tone="neutral">{t('ads.renderLater')}</Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="neutral">{t('ads.renderLater')}</Badge>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="download-storyboard"
+            onClick={() =>
+              void download(
+                fileUrl(campaignId, `creative/storyboards/${sb.platform}.json`),
+                `storyboard-${sb.platform}.json`,
+              ).catch((e) => toast(errorText(e, t('export.failed')), 'danger'))
+            }
+          >
+            <IconDownload className="size-4" /> {t('ads.downloadStoryboard')}
+          </Button>
+        </div>
       </div>
       {sb.visual_system && (
         <p className="text-sm leading-relaxed" dir="auto">
@@ -608,9 +678,19 @@ function LandingEmailView({ campaignId, le }: { campaignId: string; le: LandingE
   );
   return (
     <section aria-labelledby="le-h" data-testid="landing-email" className="flex flex-col gap-4">
-      <h2 id="le-h" className="text-lg font-semibold">
-        {t('ads.landingEmail')}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="le-h" className="text-lg font-semibold">
+          {t('ads.landingEmail')}
+        </h2>
+        <Button
+          variant="secondary"
+          size="sm"
+          data-testid="download-landing-email"
+          onClick={() => saveText(landingEmailText(le), 'landing-page-and-email.txt')}
+        >
+          <IconDownload className="size-4" /> {t('ads.download')}
+        </Button>
+      </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="flex flex-col gap-4 p-5">
           <h3 className="text-base font-semibold">{t('ads.landingPage')}</h3>

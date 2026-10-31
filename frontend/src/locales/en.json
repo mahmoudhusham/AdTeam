@@ -483,7 +483,8 @@
     "results": "Results",
     "compliance": "Compliance",
     "learnings": "Learnings",
-    "export": "Export"
+    "export": "Export",
+    "strategy": "Brief & strategy"
   },
   "later": {
     "title": "Coming in a later version",
@@ -591,7 +592,9 @@
     "email": "Launch email",
     "emailSubject": "Subject line",
     "emailPreview": "Preview text",
-    "emailBody": "Email text"
+    "emailBody": "Email text",
+    "download": "Download",
+    "downloadStoryboard": "Download storyboard"
   },
   "glossary": {
     "title": "Glossary",
@@ -670,6 +673,11 @@
         "body": "AdTeam can't know how real people will react to your ads before they run. Instead, it simulates your campaign thousands of times. Each run draws costs and response rates from ranges based on public industry benchmarks, adjusted for your budget, dates and platforms. That is why every result is a range: \"likely 1,200 (could be 700–1,900)\" means most simulated runs landed near 1,200, and nearly all landed between 700 and 1,900.",
         "body2": "Treat these numbers as a well-reasoned starting point, not a forecast or a promise. Public benchmarks disagree with each other, your product and audience are unique, and real results also depend on things no simulator sees: your website, your price, the news that week, a competitor's sale. We always show the three assumptions that move the result most, so you know what to watch.",
         "body3": "The simulator gets more useful when you feed it reality. After a real campaign runs, you'll be able to import its results; AdTeam then compares them with the simulation and adjusts its ranges. Results from simulations never teach the simulator, so it can't fool itself into confidence."
+      },
+      "utm": {
+        "title": "UTM tags (tracked links)",
+        "short": "Tracking tags added to your links so you can see which ad brought each visitor.",
+        "body": "A UTM tag is a short label added to the end of a web link, such as ?utm_source=tiktok&utm_campaign=launch. It doesn't change the page people see. Your website analytics reads the tags and tells you which platform, campaign and ad each visitor came from, so you can compare channels with real numbers."
       }
     }
   },
@@ -715,7 +723,16 @@
     "format": "Format",
     "idea": "Post idea",
     "caption": "Caption",
-    "day": "Day {{n}}"
+    "day": "Day {{n}}",
+    "tracking": "Tracking",
+    "trackingName": "Campaign name in your ad tools",
+    "trackingLinks": "Tracked links",
+    "trackingCount_one": "{{count}} tracked link",
+    "trackingCount_other": "{{count}} tracked links",
+    "trackingIntro": "Each ad gets its own web link with small tags added to the end, so your website's analytics can tell you which ad brought each visitor. These tags are called",
+    "downloadTracking": "Download tracking plan (CSV)",
+    "downloadTemplate": "Download results template (CSV)",
+    "templateHint": "After the campaign runs, fill in the results template from your ad tools to compare real results with the simulation."
   },
   "partners": {
     "empty": "No partner suggestions yet.",
@@ -780,7 +797,13 @@
     "tick": "I've checked this",
     "noteLabel": "Note (optional)",
     "notePh": "Optional note, e.g. what you changed",
-    "tickFailed": "We couldn't save your tick. Try again."
+    "tickFailed": "We couldn't save your tick. Try again.",
+    "reviewCounts": "The agent raised {{blocks}} and {{warns}}.",
+    "blocking_one": "{{count}} blocking issue",
+    "blocking_other": "{{count}} blocking issues",
+    "warnings_one": "{{count}} warning",
+    "warnings_other": "{{count}} warnings",
+    "ownWords": "In its own words: {{text}}"
   },
   "learnings": {
     "noneTitle": "No learnings yet",
@@ -809,5 +832,60 @@
     "failed": "The export didn't work. Try again.",
     "pdfUnavailable": "We couldn't make the PDF on this computer: {{detail}} Download the campaign pack instead; it contains the report as a web page.",
     "simNote": "Every number in the exports is marked as simulated."
+  },
+  "strategyTab": {
+    "empty": "The brief and strategy aren't ready yet.",
+    "brief": "The approved brief",
+    "kpiName": "Measure",
+    "kpiTarget": "Target",
+    "kpiWhy": "Why it matters",
+    "constraints": "Rules and limits",
+    "assumed": "We assumed these",
+    "research": "Research",
+    "sources": "Where this comes from",
+    "insights": "Audience insights",
+    "competitors": "Competitors",
+    "trends": "Trends",
+    "segments": "Audience segments",
+    "size": "Size: {{size}}",
+    "motivations": "What they want",
+    "barriers": "What holds them back",
+    "channels": "Best places to reach them",
+    "messaging": "Messaging",
+    "positioning": "Positioning",
+    "valueProps": "Why people should buy",
+    "taglines": "Tagline options",
+    "proof": "Proof points",
+    "needsSource": "Needs source",
+    "from": "Source: {{source}}",
+    "objections": "Objections and answers",
+    "strategy": "Strategy",
+    "target": "Main audience",
+    "funnel": "Funnel plan",
+    "stage": "Stage",
+    "objective": "Objective",
+    "kpi": "Measure",
+    "stages": {
+      "awareness": "Get known",
+      "consideration": "Get considered",
+      "conversion": "Get sales",
+      "loyalty": "Keep customers"
+    },
+    "budgetLogic": "How the budget is balanced (70/20/10)",
+    "budgetLogicHint": "Most money goes to what usually works, some to promising options and a little to experiments, so the team keeps learning.",
+    "bucket": "Bucket",
+    "share": "Share",
+    "what": "What it covers",
+    "buckets": {
+      "proven": "Proven",
+      "emerging": "Promising",
+      "experimental": "Experiment"
+    },
+    "kpiTree": "What we'll measure",
+    "critic": "The Critic's review of the strategy",
+    "round": "Round {{n}}",
+    "pass": "Passed",
+    "revise": "Sent back for changes",
+    "scoreAria": "Score {{score}} out of 5"
   }
 }

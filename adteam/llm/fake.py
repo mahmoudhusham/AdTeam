@@ -70,6 +70,11 @@ def _ctx(ctx: dict) -> _C:
     return _C(ctx)
 
 
+def _place(country: str) -> str:
+    """\"the US\", \"the UK\" but \"France\"."""
+    return f"the {country}" if country.upper() in {"US", "UK", "USA", "UAE"} else country
+
+
 def _brief(c: _C) -> dict:
     who = "operations managers at small and mid-sized businesses" if c.b2b else (
         "busy adults who care about quality but hate fuss"
@@ -283,7 +288,7 @@ def _landing_email(c: _C) -> dict:
     return {
         "landing_headline": c.one,
         "landing_subhead": f"See why switching to {c.name} takes less effort than you think.",
-        "landing_bullets": ["Set up in minutes", "Clear value from day one", *c.must_say][:4],
+        "landing_bullets": ["Set up in minutes", "Save up to 50% compared with what you do today", *c.must_say][:4],
         "landing_cta": "Start free trial" if c.b2b else "Shop now",
         "email_subject": f"Meet {c.name}",
         "email_preview": "The easy upgrade you've been putting off.",
@@ -356,7 +361,7 @@ def _partners(c: _C) -> dict:
         "partners": [
             {"name": f"Micro-tier {topic} creator, 10K-50K followers, {c.country} (archetype)", "kind": "creator", "tier": "micro",
              "audience": f"Engaged {topic} followers in {c.country}", "fit_reason": "Shows real routines; demos feel natural.",
-             "fee_range": "300-1,000 USD per post (estimate)", "vetting": ["Check fake-follower share", "Review last 20 posts for brand safety", "Confirm audience country split"],
+             "fee_range": "300-1,000 USD per post (estimate)", "vetting": ["Check fake-follower share", "Review recent posts for brand safety", "Confirm audience country split"],
              "outreach_draft": f"Hi! We make {c.name}. We think your audience would like it and would love to send you one, no strings attached. If you'd like to do a paid post later, we can talk terms. {disclosure}"},
             {"name": f"Mid-tier {topic} creator, 100K-500K followers (archetype)", "kind": "creator", "tier": "mid",
              "audience": f"Broad {topic} audience", "fit_reason": "Reach for the launch week.",
@@ -369,9 +374,9 @@ def _partners(c: _C) -> dict:
 
 def _pr_kit(c: _C) -> dict:
     return {
-        "story_angle": f"Why {c.cat} buyers are switching to simpler tools.",
+        "story_angle": f"Why {c.cat.lower()} buyers are switching to simpler tools.",
         "headline": f"{c.name} launches: {c.one}",
-        "press_release": (f"{c.name} today announced its launch in {c.country}. {c.one}. "
+        "press_release": (f"{c.name} today announced its launch in {_place(c.country)}. {c.one}. "
                           f"The product is designed for people who want results without extra effort. "
                           f"[NEEDS SOURCE: customer or founder quote, with permission]. "
                           f"{c.name} is available now. Media contact: [press email]."),

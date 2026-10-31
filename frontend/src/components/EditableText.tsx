@@ -59,13 +59,25 @@ export function EditableText({
   const kid = textKeyId(textKey);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
-  const [canUndo, setCanUndo] = useState(false);
+  // Undo survives reloads: the backend lists text keys that have edit history.
+  const [canUndo, setCanUndo] = useState(
+    () =>
+      qc.getQueryData<Artifacts>(keys.artifacts(campaignId))?.text_can_undo?.includes(textKey) ??
+      false,
+  );
 
   const apply = (v: string, undo: boolean) => {
-    qc.setQueryData<Artifacts>(keys.artifacts(campaignId), (old) =>
-      old ? setArtifactText(old, textKey, v) : old,
-    );
+    qc.setQueryData<Artifacts>(keys.artifacts(campaignId), (old) => {
+      if (!old) return old;
+      const next = setArtifactText(old, textKey, v);
+      const list = new Set(old.text_can_undo ?? []);
+      if (undo) list.add(textKey);
+      else list.delete(textKey);
+      return { ...next, text_can_undo: [...list] };
+    });
     setCanUndo(undo);
+    // Compliance is re-checked after every edit: refetch so new findings show up.
+    void qc.invalidateQueries({ queryKey: keys.artifacts(campaignId) });
   };
   const save = useMutation({
     mutationFn: (v: string) => api.editText(campaignId, { key: textKey, value: v }),

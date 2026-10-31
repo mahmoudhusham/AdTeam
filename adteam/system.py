@@ -19,7 +19,7 @@ OLLAMA_DOWNLOAD_PAGE = "https://ollama.com/download/windows"
 
 # Seconds per LLM call on the reference machine (i5-1035G1, 8 GB), used until this computer
 # has measured its own speed. Updated from the P1 benchmark runs in BUILD_LOG.md.
-DEFAULT_SECONDS_PER_CALL = {"qwen3.5:2b": 72.0, "qwen3.5:4b": 157.0}
+DEFAULT_SECONDS_PER_CALL = {"qwen3.5:2b": 71.0, "qwen3.5:4b": 157.0}
 
 
 def record_speed(settings: Settings, preset: str, usage: dict) -> None:
@@ -29,6 +29,8 @@ def record_speed(settings: Settings, preset: str, usage: dict) -> None:
     tm = settings.tier_model("worker", preset)
     if tm.provider != "ollama" or not usage.get("calls"):
         return
+    if settings.tier_model("strategic", preset).model != tm.model:
+        return  # mixed models: the average can't be credited to one model
     spc = usage["seconds"] / usage["calls"]
     f = user_settings_file(settings.app_data_dir)
     old: dict = {}
@@ -47,7 +49,7 @@ def hardware() -> dict:
     disk = shutil.disk_usage(Path.home())
     ram_gb = vm.total / 1024**3
     cores = psutil.cpu_count(logical=False) or 1
-    if ram_gb < 7 or cores <= 2:
+    if ram_gb < 12 or cores <= 2:
         rec = "speed"
     elif ram_gb < 14:
         rec = "balanced"
@@ -67,7 +69,7 @@ def hardware() -> dict:
 
 def _reason(rec: str, ram: float, cores: int) -> str:
     if rec == "speed":
-        return f"This computer has {ram:.0f} GB of memory and {cores} cores, so the faster, smaller AI model is the best fit."
+        return f"This computer has {ram:.0f} GB of memory and {cores} cores, so the faster, smaller AI model is the best fit: a full campaign takes about half an hour."
     if rec == "balanced":
         return f"This computer has {ram:.0f} GB of memory and {cores} cores: enough for good quality at a reasonable speed."
     return f"This computer has {ram:.0f} GB of memory and {cores} cores, so it can run the highest quality setting."
@@ -145,22 +147,45 @@ def pull_model(settings: Settings, model: str) -> Iterator[dict]:
             yield d
 
 
-def calls_per_run(preset: str) -> int:
+def calls_per_tier(preset: str) -> dict[str, float]:
+    """Expected LLM calls per tier for one run, including the usual review-loop rounds."""
     p = PRESETS[preset]
-    # brief, research, messaging, strategy, concepts, N copy platforms, media plan, analysis
-    return 7 + p.copy_platforms
+    loops = min(p.max_review_rounds, 1)  # most runs need at most one revision per gate
+    # strategic: brief, strategy (+revision), critic x2 (+re-review), concepts, asset review
+    # (+re-review), analysis
+    strategic = 1 + 1 + 2 + 1 + 1 + 1 + loops * 3
+    # worker: research, messaging, N platforms + landing/email + social, storyboard, media,
+    # partners, PR, compliance (+copy revisions and re-check)
+    worker = 2 + p.copy_platforms + 2 + 1 + 1 + 2 + 1 + loops * 3
+    return {"strategic": strategic, "worker": worker}
+
+
+def calls_per_run(preset: str) -> int:
+    return int(sum(calls_per_tier(preset).values()))
+
+
+def _spc(settings: Settings, tier: str, preset: str, measured: dict) -> tuple[float, str, bool]:
+    tm = settings.tier_model(tier, preset)  # type: ignore[arg-type]
+    if tm.provider == "fake":
+        return 0.5, "demo", False
+    if tm.provider in ("anthropic", "openai_compatible"):
+        return 15.0, tm.model, False
+    got = measured.get(tm.model)
+    return float(got or DEFAULT_SECONDS_PER_CALL.get(tm.model, 120.0)), tm.model, bool(got)
 
 
 def estimate_minutes(settings: Settings, preset: str, measured: dict | None = None) -> dict:
     """Estimated run time on this computer, from measured speed when we have it."""
-    model = settings.tier_model("worker", preset).model
-    provider = settings.tier_model("worker", preset).provider
-    spc = (measured or {}).get(model) or DEFAULT_SECONDS_PER_CALL.get(model, 90.0)
-    if provider in ("anthropic", "openai_compatible"):
-        spc = 15.0
-    if provider == "fake":
-        spc = 0.5
-    n = calls_per_run(preset)
-    mins = n * spc / 60
-    return {"minutes": round(mins, 1), "low": round(mins * 0.7, 1), "high": round(mins * 1.4, 1),
-            "calls": n, "model": model, "measured": bool((measured or {}).get(model))}
+    measured = measured or {}
+    calls = calls_per_tier(preset)
+    secs = 0.0
+    models, was_measured = [], True
+    for tier, n in calls.items():
+        spc, model, m = _spc(settings, tier, preset, measured)
+        secs += n * spc
+        models.append(model)
+        was_measured = was_measured and m
+    mins = secs / 60
+    return {"minutes": round(mins, 1), "low": round(mins * 0.8, 1), "high": round(mins * 1.3, 1),
+            "calls": calls_per_run(preset), "model": " + ".join(dict.fromkeys(models)),
+            "measured": was_measured}

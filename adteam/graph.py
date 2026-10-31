@@ -74,7 +74,7 @@ PIPELINE: list[Step | Parallel] = [
     R("strategist"),
     R("critic", "strategy", gate_back="strategist"),
     R("creative_director"),
-    R("critic", "concepts"),
+    R("critic", "concepts", gate_back="creative_director"),
     Step("pick_concept", "checkpoint"),
     Parallel((
         (R("copywriter"), R("social_media"), R("art_director"), R("video_producer")),
@@ -264,7 +264,7 @@ def _agent_node(ctx: RunContext, node: Node, frac: float):
 
     def run(state: CampaignState) -> dict:
         res = _run_steps(ctx, node, state, lambda st, s: HANDLERS[st.key](ctx, agent, s))
-        ctx.say(agent, "done", f"The {agent.title} is done", progress=frac)
+        ctx.say(agent, "done", f"{agent.title}: finished", progress=frac)
         return res
 
     return run
@@ -273,7 +273,7 @@ def _agent_node(ctx: RunContext, node: Node, frac: float):
 def _code_role_node(ctx: RunContext, node: Node, frac: float):
     def run(state: CampaignState) -> dict:
         res = _run_steps(ctx, node, state, lambda st, s: CODE_HANDLERS[st.role or ""](ctx, s))
-        ctx.say(node.name, "done", f"{node.name.replace('_', ' ').capitalize()} finished", progress=frac)
+        ctx.say(node.name, "done", f"{node.name.replace('_', ' ').capitalize()}: finished", progress=frac)
         return res
 
     return run

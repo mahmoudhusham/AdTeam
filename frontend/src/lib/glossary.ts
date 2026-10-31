@@ -13,6 +13,7 @@ export const GLOSSARY_TERMS = [
   'cta',
   'benchmark',
   'fatigue',
+  'utm',
 ] as const;
 
 export type TermId = (typeof GLOSSARY_TERMS)[number] | 'simulation';

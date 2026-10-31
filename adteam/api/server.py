@@ -391,6 +391,10 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
         arts.setdefault("copy", {})[platform] = pc.model_dump()
         snapshot_artifacts(folder, arts)
         write_copy(folder, pc)
+        from adteam.compliance.refresh import refresh_compliance
+        from adteam.product import Product
+
+        refresh_compliance(folder, Product.model_validate(c.product))
         return {"copy": pc.model_dump(), "can_undo": bool(hist)}
 
     @app.post("/api/assist/describe")

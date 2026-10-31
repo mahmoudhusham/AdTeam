@@ -210,20 +210,51 @@ export interface SimSummary {
   };
 }
 
+export interface Segment {
+  name: string;
+  description: string;
+  size_hint?: string;
+  motivations?: string[];
+  barriers?: string[];
+  best_channels?: string[];
+}
+
+export interface Research {
+  market_summary: string;
+  audience_insights?: string[];
+  competitor_notes?: string[];
+  trends?: string[];
+  segments: Segment[];
+  sources_note?: string;
+  rationale?: string;
+}
+
+export interface Messaging {
+  positioning: string;
+  value_props: string[];
+  proof_points?: { claim: string; source: string }[];
+  objections?: { objection: string; response: string }[];
+  tagline_options?: string[];
+  rationale?: string;
+}
+
+export interface Strategy {
+  insight: string;
+  creative_platform: string;
+  target_segment: string;
+  funnel?: { stage: string; objective: string; kpi: string }[];
+  kpi_tree?: string[];
+  budget_logic?: { bucket: string; share: number; what: string }[];
+  learnings_applied?: string[];
+  learnings_rejected?: string[];
+  rationale?: string;
+}
+
 export interface Artifacts {
   brief?: Brief;
-  research?: {
-    market_summary: string;
-    segments: { name: string; description: string }[];
-    rationale: string;
-  };
-  messaging?: { positioning: string; value_props: string[]; rationale: string };
-  strategy?: {
-    insight: string;
-    creative_platform: string;
-    target_segment: string;
-    rationale: string;
-  };
+  research?: Research;
+  messaging?: Messaging;
+  strategy?: Strategy;
   concepts?: {
     concepts: Concept[];
     chosen_index: number;
@@ -270,6 +301,8 @@ export interface Artifacts {
   };
   compliance_ticks?: ComplianceTicks;
   asset_status?: AssetStatus;
+  /** Text keys (see PUT /text) that have edit history, so Undo works after a reload. */
+  text_can_undo?: string[];
 }
 
 export interface MediaLine {

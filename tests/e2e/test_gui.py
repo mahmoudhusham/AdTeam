@@ -81,6 +81,7 @@ def test_full_journey(page: Page, app_url: str):
 
     # --- team at work + decisions ---
     expect(page.get_by_test_id("activity-feed")).to_be_visible(timeout=T)
+    expect(page.locator("[data-testid^='agent-'][data-status]").nth(5)).to_be_visible(timeout=T)
     shot(page, "11_team_at_work")
     expect(page.get_by_test_id("brief-key_message")).to_be_visible(timeout=60_000)
     shot(page, "12_decision_brief")
@@ -103,6 +104,12 @@ def test_full_journey(page: Page, app_url: str):
     expect(page.get_by_test_id("sim-badge").first).to_be_visible(timeout=T)
     expect(page.get_by_test_id("kpi-conversions")).to_contain_text(re.compile(r"could be", re.I))
     shot(page, "14_workspace_overview")
+
+    page.get_by_test_id("tab-strategy").click()
+    for sec in ("brief-section", "research-section", "segments-section", "messaging-section",
+                "strategy-section", "critic-rounds"):
+        expect(page.get_by_test_id(sec)).to_be_visible(timeout=T)
+    shot(page, "14b_workspace_strategy")
 
     page.get_by_test_id("tab-ads").click()
     first_ad = page.locator("figure[data-testid^='ad-']").first
@@ -129,6 +136,7 @@ def test_full_journey(page: Page, app_url: str):
     page.get_by_test_id("tab-plan").click()
     expect(page.get_by_test_id("media-timeline")).to_be_visible(timeout=T)
     expect(page.get_by_test_id("social-calendar")).to_be_visible()
+    expect(page.get_by_test_id("tracking-section")).to_be_visible()
     shot(page, "17_workspace_plan")
 
     page.get_by_test_id("tab-partners").click()
@@ -147,6 +155,7 @@ def test_full_journey(page: Page, app_url: str):
 
     page.get_by_test_id("tab-learnings").click()
     expect(page.get_by_test_id("learnings-hypotheses")).to_be_visible(timeout=T)
+    shot(page, "20b_workspace_learnings")
 
     # export is blocked until every flagged compliance item is ticked
     page.get_by_test_id("tab-compliance").click()
@@ -154,6 +163,7 @@ def test_full_journey(page: Page, app_url: str):
     shot(page, "21_workspace_compliance")
     ticks = page.locator("[data-testid^='tick-']")
     n_ticks = ticks.count()
+    assert n_ticks > 0, "the fake team makes one unsourced claim, so there is something to tick"
     if n_ticks:
         page.get_by_test_id("tab-export").click()
         expect(page.get_by_test_id("export-blocked")).to_be_visible(timeout=T)
@@ -207,6 +217,9 @@ def test_screenshots_all_sizes(browser, app_url: str, w: int, h: int, scheme: st
         ("plan", f"/campaign/{demo['id']}/plan"),
         ("partners", f"/campaign/{demo['id']}/partners"),
         ("results", f"/campaign/{demo['id']}/results"),
+        ("pr", f"/campaign/{demo['id']}/pr"),
+        ("learnings", f"/campaign/{demo['id']}/learnings"),
+        ("strategy", f"/campaign/{demo['id']}/strategy"),
         ("compliance", f"/campaign/{demo['id']}/compliance"),
         ("export", f"/campaign/{demo['id']}/export"),
     ]

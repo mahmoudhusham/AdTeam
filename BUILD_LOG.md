@@ -7,7 +7,7 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 - [x] P0 Foundations (2026-10-31)
 - [x] P1 Ugly end-to-end (text, CLI) (2026-10-31)
 - [x] P2 App shell + GUI v1 (2026-10-31) → **demo stop: waiting for the human**
-- [ ] P3 Full team
+- [x] P3 Full team (2026-10-31)
 - [ ] P4 Simulator v2
 - [ ] P5 Learning loop + team experiment
 - [ ] P6 Video
@@ -23,6 +23,14 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 | 2026-10-31 | Structured output: Ollama `format=<JSON schema>` plus a compact schema outline in the prompt, validated by Pydantic with 2 retries | The same retry and validation path works for every provider. The outline is cheaper for small models than the full JSON schema. |
 | 2026-10-31 | `reasoning=False` for Ollama | Thinking mode multiplies output tokens, and the CPU target can't absorb that. |
 | 2026-10-31 | Priors stored as P10/P90 and fitted to lognormal (CPM) or Beta (rates) | Easy to source and audit. Every prior has `verified: false` until it has been checked against the primary source. |
+
+| 2026-10-31 | P3: `max_review_rounds` is 1 on Speed and Balanced, 2 on Quality (spec default is 2) | Every extra round costs 1–3 calls of 70–160 s on this CPU. With 2 rounds, the Speed run can't stay under 30 min. Quality keeps the spec default. |
+| 2026-10-31 | P3: Balanced = qwen3.5:4b for the strategic tier (Account Director, Strategist, Creative Director, Critic, Analyst) + qwen3.5:2b for workers | The tiers already existed (§2.2). An all-4B team needs about 65 min per full P3 run here; mixed is about 43 min. Speed (all 2B) measured 29.6 min. |
+| 2026-10-31 | P3: machines under 12 GB RAM get Speed as the recommended preset | It's the only preset that meets the 30-min target on an 8 GB / 4-core laptop with the full team. |
+| 2026-10-31 | P3: Compliance "fix" loops Compliance → Copywriter revise → Compliance (the spec draws COMP→CDR) | That saves one CD review call per loop. The CD's own review loop still runs before Compliance. |
+| 2026-10-31 | P3: PDF via headless Microsoft Edge `--print-to-pdf` (Chrome/Chromium fallback) | It ships with Windows 10/11, works offline and needs no extra install. WeasyPrint was avoided as §9.2.6 asks. |
+| 2026-10-31 | P3: compliance finding ids are content hashes; checks re-run after every edit, new version and export | A human tick covers exactly what was reviewed, and a banned word typed in later can't reach an export. |
+| 2026-10-31 | P3: the Retrospective role makes no LLM call yet (it writes `learnings_applied.md` and hypotheses from the Analyst's output) | The learnings ledger and retrieval are P5. Until then, in full17 the "Retrospective Lead" acts like a code step. |
 
 ## Phase reports
 
@@ -158,3 +166,41 @@ The review fixes are done on the backend side: answering a decision after a paus
 - The JS bundle is 573 kB, not yet code-split.
 
 **Time:** about 3 h, including two subagent review rounds.
+
+### P3 Full team — 2026-10-31
+**Built:**
+- **Process:** all 17 roles in the process, run by 11 agents (lean11) or 17 (full17). The graph is generated from a role-keyed `PIPELINE` with `Parallel` fan-out, which runs one branch after another when `parallel: false`.
+- **Review gates:** Critic on strategy, Critic on concepts, CD on assets, Compliance, plus an out-of-line Copywriter revise step. Every gate is bounded by `max_review_rounds`.
+- **New schemas and roles:** Critic, landing/email, social calendar, storyboard and image prompts, video render plan (code in lean11, an edit decision list from an LLM in full17), partners (archetypes or UNVERIFIED names, drafts only, disclosure enforced), PR kit, CD asset review, tracking plan (code in lean11, LLM spec in full17), compliance (code checks plus an LLM review), retrospective.
+- **Report:** `report.md`, a self-contained `report.html` (every role's deliverable and rationale, SIMULATED badges), matplotlib charts, and `report.pdf` printed by headless Edge.
+- **API:**
+  - compliance ticks, with ids as content hashes
+  - deterministic checks re-run after every edit, new version and export
+  - asset approve/reject, text edits with undo history
+  - "Make another version" as a worker job
+  - ZIP/PDF export, blocked until every flagged item is ticked
+  - a SQLite add-column migration
+- **GUI** (frontend subagent plus my fixes): new "Brief & strategy" tab, Critic's notes on concept cards, Ads (approve/reject, another version, storyboard, landing/email editing, per-asset downloads), Plan (timeline, budget donut, social calendar, tracking downloads), Partners, PR, Results (fan chart, channel ranges, sensitivity in words), Compliance (ticks and notes), Learnings, Export.
+
+**Local benchmark** (idle machine, Speed preset, qwen3.5:2b): **29.6 min**, 25 calls, 0 retries. All three review loops fired (Critic revise, CD revise, Compliance revise). An all-4B Balanced run would take about 65 min, which led to the tier and preset decisions above.
+
+**Reviews:**
+- **Spec review: FAIL**, with three blocking gaps, all fixed:
+  - §11 artifacts not visible in the GUI → the "Brief & strategy" tab plus tracking downloads.
+  - Edits and new versions skipped compliance → checks re-run, export blocked on new findings, regression test added.
+  - A small model wrote "Verified:" for unverified partners → scrubbed, and partner text now goes through the claim checks.
+  - Also fixed: a concept review gate, computed compliance counts, progress wording, a fake unsourced claim so the tick flow is tested, and screenshot coverage.
+- **UI tester:** keyboard, focus, 200% zoom and the Critic's notes were fine. Fixed: undo after reload, primary-button focus ring, the ad action row, legend wrapping, and the fake PR wording.
+
+**Acceptance:** every §11 artifact is produced and visible in the GUI, except video (P6).
+- `pytest`: **82 passed**. The guardrail tests cover a named celebrity scrubbed and blocked, a celebrity requested in the input, `must_not_say`, made-up numbers and quotes, disclosure, unverified partners, regulated categories, timecodes and stable finding ids.
+- E2E: **5 passed**. The journey now covers both decisions with "another round", every tab, approve, new version, compliance ticks and the ZIP and PDF downloads.
+- Frontend: lint clean, 28 Vitest tests, build OK.
+
+**Known issues:**
+- Critic criterion names show as raw keys ("insight_truth").
+- A Balanced run hasn't been timed with the new mixed tiers (estimated about 43 min, plus model swaps).
+- Closing the dev window stops a run (it resumes on the next launch).
+- What-if sliders are P4; video is P6.
+
+**Credit note:** P3 used three subagent runs (frontend about 840K tokens across rounds, two reviewers about 300K). The user asked about lowering credit use; see the proposal in the session. It's not applied until they agree.
