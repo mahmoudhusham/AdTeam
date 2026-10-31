@@ -86,3 +86,23 @@ The first try missed the 30-minute target, and the E2E tests were sharing the CP
 - The GUI Overview doesn't yet show the unspent-budget warning.
 
 **Time:** about 2 h, mostly benchmark wall-clock.
+
+### P2 App shell + GUI v1 — IN PROGRESS (paused at usage limit, 2026-10-31)
+**Built:**
+- FastAPI app (token plus Host/Origin checks, SSE, decisions, copy edit and undo, demo)
+- Worker process
+- React GUI: setup, home, wizard, team at work, decision cards, Overview and Ads tabs, glossary
+- `desktop/launch.py`
+
+**Verified before the last round of fixes:**
+- `pytest`: 47 passed
+- Playwright E2E: 5 passed
+- frontend lint clean, 22 unit tests pass, build OK
+- Screenshots in `docs/screenshots/` were reviewed by me, by the spec-reviewer (PASS WITH GAPS) and by the ui-tester
+
+The review fixes are done on the backend side: answering a decision after a pause now resumes the run, `queue_ahead` is added, a draft's file route returns 404, auth is robust to non-ASCII tokens, and new API tests cover these.
+
+**Left to do before the P2 demo:**
+1. The frontend polish list sent to the frontend subagent was interrupted part-way: toasts, close-window note, queue note, draft cleanup, placeholders, language and date formats, day counting, brief textareas, Term wrapping, concept-card labels, KPI grid, unspent-budget callout, platform names, amber contrast, i18n errors. Check which items landed with `git diff` and finish the rest.
+2. Re-run `uv run pytest -m e2e tests/e2e`. The E2E test now also exercises "another round" and waits for `setup-models-ok`. `shot()` unsticks the header and waits for toasts to clear.
+3. Re-review the screenshots, write the full P2 report here, commit, then **stop for the hands-on demo**.

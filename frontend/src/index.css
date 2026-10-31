@@ -1,0 +1,126 @@
+@import 'tailwindcss';
+
+/* Theme tokens. Light by default; dark follows Windows via prefers-color-scheme. */
+:root {
+  --bg: #f7f8f8;
+  --surface: #ffffff;
+  --surface-2: #f1f4f4;
+  --border: #dde3e3;
+  --border-strong: #c4cdcd;
+  --text: #1a2224;
+  --text-muted: #56636a;
+  --accent: #0f766e;
+  --accent-hover: #0c5f58;
+  --accent-soft: #e3f3f1;
+  --accent-text: #ffffff;
+  --accent-ink: #0b5c56;
+  --ok: #15803d;
+  --ok-soft: #e6f4ea;
+  --warn: #a15c07;
+  --warn-soft: #fdf3e1;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --ring: #0f766e;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 3px rgb(16 24 40 / 0.06);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1415;
+    --surface: #161d1f;
+    --surface-2: #1d2629;
+    --border: #2b3639;
+    --border-strong: #3c4a4e;
+    --text: #e7eeee;
+    --text-muted: #a3b1b4;
+    --accent: #2bb3a5;
+    --accent-hover: #44c5b8;
+    --accent-soft: #123532;
+    --accent-text: #06201d;
+    --accent-ink: #6fd8cc;
+    --ok: #4ade80;
+    --ok-soft: #12301d;
+    --warn: #f5b454;
+    --warn-soft: #33260f;
+    --danger: #f97066;
+    --danger-soft: #3a1714;
+    --ring: #5fd3c6;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+    color-scheme: dark;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-text: var(--accent-text);
+  --color-accent-ink: var(--accent-ink);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-ring: var(--ring);
+  --font-sans:
+    'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, 'Helvetica Neue', Arial,
+    'Noto Sans Arabic', sans-serif;
+  --shadow-card: var(--shadow);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+@keyframes adteam-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.skeleton {
+  background: var(--surface-2);
+  border-radius: 0.5rem;
+  animation: adteam-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

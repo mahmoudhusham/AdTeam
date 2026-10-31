@@ -129,3 +129,34 @@ def test_estimate_and_system(client):
     assert r["minutes"] > 0 and r["low"] <= r["minutes"] <= r["high"]
     s = client.get("/api/system", headers=auth()).json()
     assert s["hardware"]["recommended_preset"] in ("speed", "balanced", "quality")
+
+
+def test_pause_while_waiting_then_answer_still_finishes(client):
+    c = client.post("/api/campaigns", json={"product": _product()}, headers=auth()).json()
+    client.post(f"/api/campaigns/{c['id']}/start", json={"mode": "guided", "preset": "speed",
+                                                         "backend": "fake"}, headers=auth())
+    _drain_worker()
+    assert client.post(f"/api/campaigns/{c['id']}/pause", headers=auth()).status_code == 200
+    d = client.get(f"/api/campaigns/{c['id']}", headers=auth()).json()
+    client.post(f"/api/decisions/{d['decision']['id']}", json={"answer": {"approved": True}}, headers=auth())
+    _drain_worker()
+    d = client.get(f"/api/campaigns/{c['id']}", headers=auth()).json()
+    client.post(f"/api/decisions/{d['decision']['id']}", json={"answer": {"chosen_index": 0}}, headers=auth())
+    _drain_worker()
+    assert client.get(f"/api/campaigns/{c['id']}", headers=auth()).json()["status"] == "done"
+
+
+def test_autopilot_runs_without_decisions_and_reports_queue(client):
+    c = client.post("/api/campaigns", json={"product": _product()}, headers=auth()).json()
+    client.post(f"/api/campaigns/{c['id']}/start", json={"mode": "autopilot", "preset": "speed",
+                                                         "backend": "fake"}, headers=auth())
+    assert client.get(f"/api/campaigns/{c['id']}", headers=auth()).json()["queue_ahead"] == 0
+    _drain_worker()
+    d = client.get(f"/api/campaigns/{c['id']}", headers=auth()).json()
+    assert d["status"] == "done" and d["decision"] is None
+
+
+def test_file_route_on_draft_is_404(client):
+    c = client.post("/api/campaigns", json={"product": {}}, headers=auth()).json()
+    assert client.get(f"/api/campaigns/{c['id']}/file?path=brief.md", headers=auth()).status_code == 404
+    assert client.get("/api/health?token=t%C3%A9st").status_code == 401

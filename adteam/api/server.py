@@ -181,6 +181,13 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
                           .order_by(col(Decision.created).desc())).first()
             out = _camp_out(c)
             out["job"] = _job_out(job) if job else None
+            out["queue_ahead"] = 0
+            if job and job.status == "queued":
+                # Campaigns that run before this one: the running job plus older queued jobs.
+                ahead = ss.exec(select(Job).where(
+                    (Job.status == "running") | ((Job.status == "queued") & (col(Job.created) < job.created))
+                )).all()
+                out["queue_ahead"] = len([j for j in ahead if j.id != job.id])
             out["decision"] = _dec_out(dec) if dec else None
             return out
 
@@ -328,6 +335,8 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
             d.status = "answered"
             job = ss.get(Job, d.job_id)
             job.resume_json = json.dumps(ans)
+            # Answering resumes the run even if it was paused while waiting for this decision.
+            job.status, job.pause_requested = "queued", False
             c = _get(ss, d.campaign_id)
             c.status = "queued"
             agent = {"approve_brief": "account_director", "pick_concept": "creative_director"}.get(d.kind, "account_director")
@@ -419,6 +428,8 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     def campaign_file(cid: str, path: str):
         with db() as ss:
             c = _get(ss, cid)
+        if not c.folder:
+            raise HTTPException(404, "File not found.")
         base = Path(c.folder).resolve()
         target = (base / path).resolve()
         if base not in target.parents or not target.is_file():

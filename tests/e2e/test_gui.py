@@ -28,7 +28,7 @@ def test_full_journey(page: Page, app_url: str):
     shot(page, "03_setup_engine")
     page.get_by_test_id("setup-next").click()
     page.get_by_test_id("setup-download-nomic-embed-text").click()
-    expect(page.get_by_text(re.compile(r"100|ready|done|downloaded", re.I)).first).to_be_visible(timeout=T)
+    expect(page.get_by_test_id("setup-models-ok")).to_be_visible(timeout=T)
     shot(page, "04_setup_models")
     page.get_by_test_id("setup-next").click()
     shot(page, "04b_setup_done")
@@ -89,6 +89,13 @@ def test_full_journey(page: Page, app_url: str):
 
     expect(page.get_by_test_id("concept-card-1")).to_be_visible(timeout=60_000)
     shot(page, "13_decision_concept")
+    # Ask for one more round (Speed allows one), then pick from the new concepts.
+    first_title = page.get_by_test_id("concept-card-0").inner_text()
+    page.get_by_test_id("another-round").click()
+    page.get_by_test_id("another-round-feedback").fill("Bolder, please")
+    page.get_by_test_id("another-round-submit").click()
+    expect(page.get_by_test_id("no-rounds-left")).to_be_visible(timeout=60_000)
+    assert page.get_by_test_id("concept-card-0").inner_text() == first_title  # fake team is deterministic
     page.get_by_test_id("pick-concept-1").click()
 
     # --- workspace ---

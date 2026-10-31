@@ -49,7 +49,9 @@ class LocalAuthMiddleware:
                 or headers.get("x-adteam-token")
                 or (qs.get("token") or [None])[0]
             )
-            if not supplied or not secrets.compare_digest(supplied, self.token):
+            if not supplied or not secrets.compare_digest(
+                supplied.encode("utf-8", "replace"), self.token.encode()
+            ):
                 return await _deny(send, 401, "Missing or wrong app token. Restart AdTeam.")
         return await self.app(scope, receive, send)
 
