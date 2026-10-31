@@ -1,0 +1,60 @@
+# AdTeam: notes for Claude Code sessions
+
+AdTeam is a local desktop app in which a team of AI agents runs a marketing campaign for
+non-engineers. **SPEC.md is the source of truth.** BUILD_LOG.md has the phase checklist and
+reports. Claude Code writes 100% of the code; the human only directs and reviews (§15).
+
+## Machine (dev = target)
+Windows 11, i5-1035G1 (4C/8T), **7.7 GB RAM**, no GPU. Ollama 0.40 on :11434.
+RAM is the tight constraint: one model loaded at a time, `num_ctx` 6–12k, sequential by default.
+
+## Setup
+- Python 3.12 via **uv** (`uv sync --all-extras`). Slow network: `$env:UV_HTTP_TIMEOUT='1800'`.
+- Node is portable (no admin) in `%LOCALAPPDATA%\AdTeam-dev\node` (v24 LTS). Run node/npm through
+  `uv run python scripts/dev_env.py npm ...` so it is on PATH.
+- Models: `qwen3.5:4b` (Balanced/Quality), `qwen3.5:2b` (Speed), `nomic-embed-text` (embed).
+
+## Common commands
+```
+uv run pytest -q                                       # fast suite (fake LLM)
+uv run pytest -m local                                 # real-model smoke test (needs Ollama)
+uv run ruff check .
+uv run adteam run examples/glowbrew.yaml --llm fake    # whole pipeline in seconds
+uv run adteam run examples/glowbrew.yaml --llm ollama --preset balanced
+uv run adteam team --preset full17                     # show role -> agent grouping
+```
+
+## Architecture (where things are)
+- `adteam/config.py`: Settings (env `ADTEAM_*`, nested with `__`, plus `settings.json` in app
+  data); presets Speed/Balanced/Quality hold every fan-out knob. App data:
+  `%LOCALAPPDATA%\AdTeam`; campaigns: `Documents\AdTeam`.
+- `adteam/llm/`: `LLM.generate()` per backend (`LangChainLLM` for ollama / anthropic /
+  openai_compatible via `init_chat_model`; `FakeLLM` returns schema-valid canned JSON built from
+  the product). `structured_call()` validates with Pydantic, retries twice with the error in the
+  prompt, then raises `AgentOutputError` (with `.plain` for the GUI) and saves raw output to
+  `<campaign>/_raw/`.
+- `adteam/agents/`: `schemas.py` (all outputs, each with `rationale`), `factory.py` (team.yaml +
+  playbooks -> `AgentSpec`s; validates every role is covered exactly once), `roles.py` (one handler
+  per role: prompt -> LLM -> writer).
+- `adteam/graph.py`: `PIPELINE` is a list of steps keyed by **role**; `build_graph` maps roles to
+  the team's agents, merging consecutive steps owned by one agent into one node. Checkpoints
+  (`approve_brief`, `pick_concept`) are LangGraph `interrupt()`s, skipped on autopilot.
+- `adteam/campaign.py`: `run_campaign()` starts / resumes (Command(resume=...)) / continues after
+  a crash, using the SQLite checkpointer at `<appdata>/checkpoints.db`.
+- `adteam/sim/`: `priors.py` (P10/P90 -> lognormal/Beta), `montecarlo.py` (vectorised delivery
+  model, summaries, one-at-a-time sensitivity), `step.py` (graph step), `summary.py` (plain words).
+- `adteam/report/markdown.py`: report.md. `adteam/outputs.py`: every §11 file writer.
+- `adteam/storage/`: SQLModel tables Campaign, Job, Event, Decision (WAL mode).
+- `adteam/api/` (P2): FastAPI + token auth + SSE + job worker process. `frontend/` (P2): React.
+
+## Conventions
+- Prompts are short and imperative; earlier work is passed as compact digests (`roles.d_*`), not
+  full text, because small CPU models are slow at reading long prompts.
+- Simulated numbers always say SIMULATED and are shown as "likely X (could be Y–Z)".
+- Simulation output must never update priors or create `validated` learnings (§5).
+- Out-of-phase features: stub with `NotImplementedError` + `TODO(Pn)`.
+- Commits: made by Claude Code with the `Co-Authored-By: Claude` trailer. Local git only (no
+  remote yet).
+
+## Decisions log
+See BUILD_LOG.md -> "Decisions".

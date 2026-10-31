@@ -1,0 +1,31 @@
+# B2B SaaS example
+name: "Shiftly"
+one_liner: "Shift scheduling that fills open shifts in minutes, not hours"
+description: >
+  Shiftly is a scheduling app for businesses with hourly staff (cafés, clinics, retail,
+  warehouses). Managers build the week's rota by drag and drop; when someone calls in sick,
+  Shiftly texts qualified staff who are free and fills the shift with the first yes. Staff
+  swap shifts in the app, managers approve with one tap, and hours export to payroll.
+  14-day free trial, no credit card. Priced per active employee.
+category: "B2B SaaS - workforce scheduling"
+price: {amount: 480, currency: USD}   # average first-year contract value
+target_markets:
+  - {country: "GB", cities: ["London", "Manchester"]}
+  - {country: "US", cities: []}
+languages: [en]
+objective: conversion
+budget: {amount: 15000, currency: USD}
+flight: {start: "2027-01-11", end: "2027-03-07"}
+brand_voice: "Clear, calm, practical; speaks like an operations manager, no buzzwords"
+must_say:
+  - "14-day free trial, no credit card"
+must_not_say:
+  - "AI-powered"
+  - "revolutionary"
+  - "guaranteed savings"
+competitors: ["Deputy", "When I Work", "Rota spreadsheets and WhatsApp groups"]
+landing_url: "https://example.com/shiftly"
+assets: {logo: "", product_images: [], product_videos: []}
+constraints:
+  - "UK GDPR: no targeting by sensitive personal data"
+who_buys: "Operations and store managers at companies with 20-200 hourly staff"

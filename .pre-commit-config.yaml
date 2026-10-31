@@ -1,0 +1,19 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: ruff-format-check
+        name: ruff (imports)
+        entry: uv run ruff check --select I --fix
+        language: system
+        types: [python]
+      - id: pytest-fast
+        name: pytest (fast, fake LLM)
+        entry: uv run pytest -q -m "not local and not e2e" -x
+        language: system
+        pass_filenames: false
+        stages: [pre-push]

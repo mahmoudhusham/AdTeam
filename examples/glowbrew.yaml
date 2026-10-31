@@ -1,0 +1,31 @@
+# DTC consumer product example
+name: "GlowBrew"
+one_liner: "Café-quality cold brew at home in 12 hours, no mess"
+description: >
+  GlowBrew is a 1.5-litre glass cold-brew maker with a fine stainless-steel filter that
+  lifts out in one piece, so there is no paper filter and no grounds in the cup. Fill it
+  with coarse coffee and water at night, and in the morning you have about eight servings
+  of smooth, low-acid cold brew concentrate that keeps in the fridge for up to two weeks.
+  Dishwasher-safe, fits a standard fridge door.
+category: "Kitchen & coffee equipment (DTC)"
+price: {amount: 49, currency: USD}
+target_markets:
+  - {country: "US", cities: ["New York", "Los Angeles", "Austin"]}
+languages: [en]
+objective: launch
+budget: {amount: 8000, currency: USD}
+flight: {start: "2026-11-16", end: "2026-12-15"}
+brand_voice: "Warm, upbeat, a little witty; never snobby about coffee"
+must_say:
+  - "Makes about 8 servings per batch"
+  - "Dishwasher-safe"
+must_not_say:
+  - "healthiest coffee"
+  - "cures"
+  - "best in the world"
+competitors: ["Takeya Cold Brew Maker", "OXO Compact Cold Brew", "Buying iced coffee at cafés"]
+landing_url: "https://example.com/glowbrew"
+assets: {logo: "", product_images: [], product_videos: []}
+constraints:
+  - "No health claims about caffeine or acidity beyond 'low-acid taste'"
+who_buys: "Coffee lovers aged 25-44 who buy iced coffee several times a week and want to save money"

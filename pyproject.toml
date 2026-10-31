@@ -1,0 +1,67 @@
+[project]
+name = "adteam"
+version = "0.1.0"
+description = "A local AI marketing team for non-engineers."
+readme = "CLAUDE.md"
+requires-python = ">=3.12"
+dependencies = [
+    "langgraph>=1.2.19,<1.3",
+    "langgraph-checkpoint-sqlite>=3.1.3,<4",
+    "langchain>=1.4.7,<2",
+    "langchain-ollama>=1.1.0,<2",
+    "langchain-anthropic>=1.7.7,<2",
+    "langchain-openai>=1.7.3,<2",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "pyyaml>=6.0.3",
+    "typer>=0.27,<1",
+    "sqlmodel>=0.0.48",
+    "numpy>=2.5,<3",
+    "scipy>=1.18,<2",
+    "httpx>=0.28.1",
+    "fastapi>=0.162",
+    "uvicorn>=0.54",
+    "sse-starlette>=3.6",
+    "psutil>=7",
+]
+
+[project.optional-dependencies]
+desktop = ["pywebview>=6.2.1,<7"]
+
+[project.scripts]
+adteam = "adteam.cli:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "ruff>=0.17",
+    "pre-commit>=4",
+    "playwright>=1.64",
+    "pytest-playwright>=0.7",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["adteam"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Body", "typer.Argument", "typer.Option"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "local: needs a running local Ollama with the default models (deselected by default)",
+    "e2e: Playwright GUI tests",
+]
+addopts = "-m 'not local and not e2e'"

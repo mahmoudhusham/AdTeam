@@ -1,0 +1,212 @@
+"""Background job worker (§9.3): runs one campaign at a time from the SQLite job queue.
+
+Runs in its own process so the UI stays responsive and a model crash can't take the API
+down. Progress events and "Needs you" decisions are written to SQLite; the API streams them
+to the GUI over SSE. A job interrupted by a crash or a closed app is picked up again on the
+next start and continues from its last LangGraph checkpoint.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import time
+import traceback
+from pathlib import Path
+
+from sqlmodel import select
+
+from adteam.config import get_settings
+from adteam.storage import Campaign, Decision, Event, Job, session
+
+log = logging.getLogger("adteam.worker")
+POLL_SECONDS = 0.5
+STALE_SECONDS = 60
+
+
+class Stop(Exception):
+    """Raised inside a run when the user pauses or cancels it."""
+
+    def __init__(self, kind: str):
+        super().__init__(kind)
+        self.kind = kind
+
+
+def _db():
+    return get_settings().db_path
+
+
+def recover_stale_jobs() -> None:
+    """Jobs left 'running' by a crash go back to the queue (they resume from checkpoint).
+
+    Only one worker exists, so at start-up any 'running' job is stale by definition.
+    """
+    with session(_db()) as s:
+        for j in s.exec(select(Job).where(Job.status == "running")).all():
+            j.status = "queued"
+            s.add(j)
+        for c in s.exec(select(Campaign).where(Campaign.status == "running")).all():
+            c.status = "queued"
+            s.add(c)
+        s.commit()
+
+
+def next_job() -> Job | None:
+    with session(_db()) as s:
+        q = select(Job).where(
+            (Job.status == "queued") | ((Job.status == "needs_you") & (Job.resume_json.is_not(None)))  # type: ignore[union-attr]
+        ).order_by(Job.created)
+        return s.exec(q).first()
+
+
+def _set(model, **kw) -> None:
+    with session(_db()) as s:
+        obj = s.get(type(model), model.id)
+        for k, v in kw.items():
+            setattr(obj, k, v)
+        if hasattr(obj, "updated"):
+            obj.updated = time.time()
+        s.add(obj)
+        s.commit()
+
+
+def run_job(job: Job) -> None:
+    from adteam.agents.factory import load_team
+    from adteam.campaign import open_checkpointer, run_campaign
+    from adteam.llm import AgentOutputError
+    from adteam.product import Product
+    from adteam.runtime import RunContext
+
+    settings = get_settings()
+    with session(_db()) as s:
+        camp = s.get(Campaign, job.campaign_id)
+        job = s.get(Job, job.id)
+    resume = json.loads(job.resume_json) if job.resume_json else None
+    _set(job, status="running", started=job.started or time.time(), heartbeat=time.time(),
+         resume_json=None)
+    _set(camp, status="running")
+    last_beat = [time.time()]
+
+    def emit(ev) -> None:
+        now = time.time()
+        with session(_db()) as s:
+            s.add(Event(campaign_id=camp.id, job_id=job.id, ts=ev.ts, agent=ev.agent, role=ev.role,
+                        status=ev.status, message=ev.plain_language_message,
+                        partial_text=ev.partial_text, progress=ev.progress))
+            j = s.get(Job, job.id)
+            if now - last_beat[0] > 2:
+                j.heartbeat = now
+                s.add(j)
+                last_beat[0] = now
+            s.commit()
+            if j.cancel_requested:
+                raise Stop("cancelled")
+            if j.pause_requested:
+                raise Stop("paused")
+
+    product = Product.model_validate(camp.product)
+    ctx = RunContext(
+        settings=settings,
+        team=load_team(settings.team_file, preset=camp.team_preset),
+        product=product,
+        campaign_dir=Path(camp.folder),
+        preset=camp.preset,
+        backend=camp.backend,
+        mode=camp.mode,  # type: ignore[arg-type]
+        emit=emit,
+    )
+    cp = open_checkpointer(settings.checkpoint_path)
+    try:
+        outcome = run_campaign(ctx, job.thread_id, cp, resume=resume)
+    except Stop as st:
+        status = "cancelled" if st.kind == "cancelled" else "paused"
+        _set(job, status=status, finished=time.time(), pause_requested=False)
+        _set(camp, status=status)
+        _event(camp.id, job.id, "account_director", "waiting",
+               "The run was cancelled." if status == "cancelled" else "The run is paused. Press Resume to continue.")
+        return
+    except AgentOutputError as e:
+        _fail(job, camp, e.plain, str(e))
+        return
+    except Exception as e:  # noqa: BLE001 - must never crash the worker
+        _fail(job, camp, _plain_error(e), traceback.format_exc())
+        return
+    usage = json.dumps(ctx.usage.as_dict())
+    if outcome.status == "needs_you":
+        payload = outcome.interrupt or {}
+        with session(_db()) as s:
+            s.add(Decision(campaign_id=camp.id, job_id=job.id, kind=payload.get("kind", ""),
+                           payload_json=json.dumps(payload, default=str)))
+            s.commit()
+        _set(job, status="needs_you", usage_json=usage)
+        _set(camp, status="needs_you")
+        _event(camp.id, job.id, _decision_agent(payload.get("kind", "")), "needs_you",
+               _decision_message(payload.get("kind", "")))
+        return
+    headline = (outcome.artifacts.get("analysis") or {}).get("headline", "")
+    _set(job, status="done", finished=time.time(), usage_json=usage)
+    _set(camp, status="done", headline=headline)
+    _event(camp.id, job.id, "analyst", "done", "Your campaign is ready.", progress=1.0)
+
+
+def _decision_agent(kind: str) -> str:
+    return {"approve_brief": "account_director", "pick_concept": "creative_director"}.get(kind, "account_director")
+
+
+def _decision_message(kind: str) -> str:
+    return {
+        "approve_brief": "The Account Director needs you to check the brief.",
+        "pick_concept": "The Creative Director needs you to pick a concept.",
+    }.get(kind, "The team needs a decision from you.")
+
+
+def _plain_error(e: Exception) -> str:
+    text = str(e).lower()
+    if "connect" in text or "connection refused" in text or "11434" in text:
+        return "The AI engine isn't running. Start it from Home, then press Retry."
+    if "not found" in text and "model" in text:
+        return "The AI model isn't downloaded yet. Open Setup to download it, then press Retry."
+    if "memory" in text:
+        return "The computer ran out of memory. Close other apps or pick the Speed preset, then press Retry."
+    return "Something went wrong while the team was working. Press Retry; your progress is saved."
+
+
+def _fail(job: Job, camp: Campaign, plain: str, detail: str) -> None:
+    log.error("job %s failed: %s", job.id, detail)
+    _set(job, status="error", finished=time.time(), error_plain=plain, error_detail=detail[-8000:])
+    _set(camp, status="error")
+    _event(camp.id, job.id, "account_director", "error", plain)
+
+
+def _event(cid: str, jid: str, agent: str, status: str, msg: str, progress: float | None = None) -> None:
+    with session(_db()) as s:
+        s.add(Event(campaign_id=cid, job_id=jid, agent=agent, status=status, message=msg, progress=progress))
+        s.commit()
+
+
+def main(stop_flag=None) -> None:
+    logging.basicConfig(level=logging.INFO)
+    settings = get_settings()
+    settings.ensure_dirs()
+    recover_stale_jobs()
+    log.info("worker started (pid %s)", os.getpid())
+    while not (stop_flag and stop_flag.is_set()):
+        job = next_job()
+        if job is None:
+            time.sleep(POLL_SECONDS)
+            continue
+        try:
+            run_job(job)
+        except Exception:  # noqa: BLE001
+            log.exception("worker loop error")
+            time.sleep(1)
+
+
+def process_entry(env: dict[str, str], stop_flag=None) -> None:
+    """Entry point for multiprocessing (spawn): copy the parent's settings env first."""
+    os.environ.update(env)
+    from adteam.config import get_settings as gs
+
+    gs.cache_clear()
+    main(stop_flag)

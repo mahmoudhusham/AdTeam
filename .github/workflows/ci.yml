@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      ADTEAM_STRATEGIC__PROVIDER: fake
+      ADTEAM_WORKER__PROVIDER: fake
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install Python deps
+        run: uv sync --all-extras
+      - name: Lint
+        run: uv run ruff check .
+      - name: Unit and integration tests (fake LLM)
+        run: uv run pytest -q -m "not local and not e2e"
+      - name: Build frontend
+        if: hashFiles('frontend/package.json') != ''
+        run: |
+          npm ci --prefix frontend
+          npm run --prefix frontend lint
+          npm run --prefix frontend test -- --run
+          npm run --prefix frontend build
+      - name: GUI end-to-end (fake LLM)
+        if: hashFiles('frontend/package.json') != ''
+        run: |
+          uv run playwright install chromium
+          uv run pytest -q -m e2e tests/e2e

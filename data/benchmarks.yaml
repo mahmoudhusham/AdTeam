@@ -1,0 +1,132 @@
+# Simulator priors (§4.2 A). Every value is a DISTRIBUTION given by its 10th and 90th
+# percentile: lognormal for costs (CPM), Beta for rates. Public benchmark sources disagree
+# a lot, so ranges are deliberately wide.
+#
+# verified: true  -> the number was read in the primary source by a human or by the build agent.
+# verified: false -> taken from search-result summaries of vendor blogs, or a modelling
+#                    assumption. Treat as a rough planning range.
+# Simulation outputs NEVER update this file (anti-circularity rule, §5). Only imported real
+# results do, through calibration (adteam/learning, P5), and every change is recorded.
+
+version: 1
+currency: USD
+
+platforms:
+  meta:
+    cpm: {p10: 5.0, p90: 18.0}
+    ctr: {p10: 0.008, p90: 0.020}
+    cvr: {p10: 0.008, p90: 0.035}
+    view_rate: {p10: 0.15, p90: 0.35}
+    engagement_rate: {p10: 0.005, p90: 0.03}
+    fatigue: {p10: 0.03, p90: 0.12}
+    sources:
+      - {source_url: "https://www.triplewhale.com/blog/facebook-ads-benchmarks.md", retrieved: "2026-10-31", verified: false,
+         notes: "Ecommerce median CPM ~$15.06 and CVR ~1.53% (Aug 2025-Jul 2026), per search summary."}
+      - {source_url: "https://blog.coupler.io/facebook-ads-statistics/", retrieved: "2026-10-31", verified: false,
+         notes: "Objective-level CTR ~1.7% traffic, ~2.6% leads (WordStream 2025 data cited)."}
+      - {source_url: "https://influee.co/blog/good-cpm-facebook-ads", retrieved: "2026-10-31", verified: false,
+         notes: "CPM range of ~$7-18 across Meta placements; some reports far lower (~$5-6)."}
+  tiktok:
+    cpm: {p10: 3.5, p90: 9.0}
+    ctr: {p10: 0.005, p90: 0.013}
+    cvr: {p10: 0.004, p90: 0.022}
+    view_rate: {p10: 0.10, p90: 0.30}
+    engagement_rate: {p10: 0.01, p90: 0.06}
+    fatigue: {p10: 0.05, p90: 0.18}
+    sources:
+      - {source_url: "https://www.triplewhale.com/blog/tiktok-benchmarks.md", retrieved: "2026-10-31", verified: false,
+         notes: "Median CPM ~$4.08, CTR ~0.61%, CVR ~1.56% across 5,900+ ecommerce brands (Aug 2025-Jul 2026)."}
+      - {source_url: "https://lebesgue.io/blog/tiktok-ads-benchmarks", retrieved: "2026-10-31", verified: false,
+         notes: "CTR 0.5-1.5% typical; CPM ~$4.80 for ecommerce conversion campaigns."}
+      - {source_url: "https://ttcalculator.net/data/earnings/tiktok-advertising-rates-benchmarks/", retrieved: "2026-10-31", verified: false,
+         notes: "Higher in-feed CPM median (~$8)."}
+  youtube:
+    cpm: {p10: 4.0, p90: 16.0}
+    ctr: {p10: 0.003, p90: 0.009}
+    cvr: {p10: 0.004, p90: 0.02}
+    view_rate: {p10: 0.15, p90: 0.40}
+    engagement_rate: {p10: 0.003, p90: 0.02}
+    fatigue: {p10: 0.03, p90: 0.10}
+    sources:
+      - {source_url: "https://whatagraph.com/blog/articles/ppc-benchmarks", retrieved: "2026-10-31", verified: false,
+         notes: "Skippable in-stream CPM ~$11.4, non-skippable ~$14.9 (Q1 2026, cited); in-stream CTR ~0.65%."}
+      - {source_url: "SPEC.md hint", retrieved: "2026-10-31", verified: false,
+         notes: "One 2026 report puts YouTube CPM near $4; kept as the low end."}
+  linkedin:
+    cpm: {p10: 25.0, p90: 65.0}
+    ctr: {p10: 0.0025, p90: 0.007}
+    cvr: {p10: 0.01, p90: 0.06}
+    view_rate: {p10: 0.10, p90: 0.30}
+    engagement_rate: {p10: 0.003, p90: 0.015}
+    fatigue: {p10: 0.04, p90: 0.15}
+    sources:
+      - {source_url: "https://zenabm.com/blog/linkedin-ads-benchmarks-2026.md", retrieved: "2026-10-31", verified: false,
+         notes: "211 B2B companies; single-image CTR ~0.42-0.44%, video ~0.24%."}
+      - {source_url: "https://www.hubfluence.io/resources/linkedin-cpm-rates", retrieved: "2026-10-31", verified: false,
+         notes: "CPM estimates $25-60, ~$33 average."}
+  google_search:
+    # Search is auction-per-click; we model it with an effective CPM so one delivery model fits all.
+    cpm: {p10: 30.0, p90: 120.0}
+    ctr: {p10: 0.02, p90: 0.065}
+    cvr: {p10: 0.02, p90: 0.08}
+    view_rate: {p10: 0.0, p90: 0.001}
+    engagement_rate: {p10: 0.0, p90: 0.001}
+    fatigue: {p10: 0.01, p90: 0.04}
+    sources:
+      - {source_url: "https://foundrycro.com/blog/ctr-benchmarks-by-ad-type-2026/", retrieved: "2026-10-31", verified: false,
+         notes: "All-industry Search CTR ~3.2-3.5% (WordStream/LocaliQ cited); non-brand 2-3.5%."}
+      - {source_url: "https://whatagraph.com/blog/articles/ppc-benchmarks", retrieved: "2026-10-31", verified: false,
+         notes: "Broader 6.6% CTR / 8.2% CVR; effective CPM is a modelling assumption from CPC x CTR."}
+  x:
+    cpm: {p10: 3.0, p90: 10.0}
+    ctr: {p10: 0.004, p90: 0.012}
+    cvr: {p10: 0.003, p90: 0.015}
+    view_rate: {p10: 0.10, p90: 0.25}
+    engagement_rate: {p10: 0.003, p90: 0.02}
+    fatigue: {p10: 0.05, p90: 0.15}
+    sources:
+      - {source_url: "assumption", retrieved: "2026-10-31", verified: false,
+         notes: "No current source checked; wide modelling assumption."}
+  snapchat:
+    cpm: {p10: 2.5, p90: 9.0}
+    ctr: {p10: 0.003, p90: 0.010}
+    cvr: {p10: 0.003, p90: 0.015}
+    view_rate: {p10: 0.10, p90: 0.30}
+    engagement_rate: {p10: 0.003, p90: 0.02}
+    fatigue: {p10: 0.05, p90: 0.18}
+    sources:
+      - {source_url: "assumption", retrieved: "2026-10-31", verified: false,
+         notes: "No current source checked; wide modelling assumption."}
+
+# Multipliers on the platform priors. Modelling assumptions (verified: false).
+objective_adjust:
+  awareness:     {cpm: 0.8, ctr: 0.75, cvr: 0.7}
+  consideration: {cpm: 0.95, ctr: 1.0, cvr: 0.85}
+  conversion:    {cpm: 1.15, ctr: 1.1, cvr: 1.15}
+  launch:        {cpm: 1.0, ctr: 1.0, cvr: 1.0}
+
+# CPM by region relative to the US. Modelling assumption; real CPMs vary by platform.
+region_cpm:
+  default: 0.7
+  US: 1.0
+  CA: 0.85
+  GB: 0.85
+  UK: 0.85
+  AU: 0.9
+  DE: 0.8
+  FR: 0.7
+  AE: 0.7
+  SA: 0.55
+  EG: 0.25
+  IN: 0.2
+  BR: 0.35
+
+# People a well-targeted campaign can reach on one platform in one market (reach saturation N).
+# Huge uncertainty, so it is a wide lognormal prior and usually a top sensitivity driver.
+addressable_audience: {p10: 150000, p90: 3000000}
+
+# Applied from P4 (seasonality). Multiplies CPM on the listed dates.
+seasonality:
+  - {name: "Q4 holiday season", start: "11-01", end: "12-31", cpm: 1.3}
+  - {name: "Black Friday / Cyber Monday week", start: "11-23", end: "12-02", cpm: 1.6}
+  - {name: "Ramadan 2027 (MENA markets)", start: "2027-02-08", end: "2027-03-09", cpm: 1.25, regions: [SA, AE, EG]}

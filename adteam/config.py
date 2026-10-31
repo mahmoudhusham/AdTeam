@@ -1,0 +1,212 @@
+"""App settings, data folders, model tiers and speed presets.
+
+Settings come from (highest priority first): environment variables prefixed
+``ADTEAM_``, the user's ``settings.json`` in the app data folder (written by the
+GUI), then the defaults below.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+Provider = Literal["ollama", "anthropic", "openai_compatible", "fake"]
+Tier = Literal["strategic", "worker", "embed"]
+PresetName = Literal["speed", "balanced", "quality"]
+
+
+def _default_app_data() -> Path:
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(base) / "AdTeam"
+    return Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "adteam"
+
+
+def _default_campaigns() -> Path:
+    if sys.platform == "win32":
+        return _windows_documents() / "AdTeam"
+    return Path.home() / "Documents" / "AdTeam"
+
+
+def _windows_documents() -> Path:
+    """The real Documents folder (it may be redirected, e.g. to OneDrive)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        buf = ctypes.create_unicode_buffer(wintypes.MAX_PATH)
+        # CSIDL_PERSONAL = 5, SHGFP_TYPE_CURRENT = 0
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0 and buf.value:
+            return Path(buf.value)
+    except Exception:  # pragma: no cover - non-Windows or API failure
+        pass
+    return Path.home() / "Documents"
+
+
+class TierModel(BaseModel):
+    provider: Provider = "ollama"
+    model: str = ""
+    base_url: str | None = None  # for openai_compatible, or a non-default Ollama host
+
+
+class Preset(BaseModel):
+    """CPU-friendly fan-out knobs. Every number of LLM calls is set here."""
+
+    label: str
+    description: str
+    strategic_model: str
+    worker_model: str
+    num_ctx: int
+    max_review_rounds: int
+    n_concepts: int
+    copy_platforms: int
+    copy_variants: int
+    personas: int
+    mc_draws: int
+    parallel: bool
+
+
+PRESETS: dict[str, Preset] = {
+    "speed": Preset(
+        label="Speed",
+        description="Fastest. Smaller AI model, fewer ideas and variants.",
+        strategic_model="qwen3.5:2b",
+        worker_model="qwen3.5:2b",
+        num_ctx=6144,
+        max_review_rounds=1,
+        n_concepts=2,
+        copy_platforms=2,
+        copy_variants=2,
+        personas=4,
+        mc_draws=2000,
+        parallel=False,
+    ),
+    "balanced": Preset(
+        label="Balanced",
+        description="Good quality in a reasonable time. Recommended for most computers.",
+        strategic_model="qwen3.5:4b",
+        worker_model="qwen3.5:4b",
+        num_ctx=8192,
+        max_review_rounds=2,
+        n_concepts=3,
+        copy_platforms=2,
+        copy_variants=3,
+        personas=8,
+        mc_draws=2000,
+        parallel=False,
+    ),
+    "quality": Preset(
+        label="Quality",
+        description="Best results, slowest. More ideas, variants and review rounds.",
+        strategic_model="qwen3.5:4b",
+        worker_model="qwen3.5:4b",
+        num_ctx=12288,
+        max_review_rounds=2,
+        n_concepts=3,
+        copy_platforms=3,
+        copy_variants=4,
+        personas=12,
+        mc_draws=4000,
+        parallel=True,
+    ),
+}
+
+EMBED_MODEL = "nomic-embed-text"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="ADTEAM_", env_nested_delimiter="__", extra="ignore")
+
+    app_data_dir: Path = Field(default_factory=_default_app_data)
+    campaigns_dir: Path = Field(default_factory=_default_campaigns)
+    ollama_url: str = "http://127.0.0.1:11434"
+    preset: PresetName = "balanced"
+    # Per-tier overrides. Empty model means "use the preset's model".
+    strategic: TierModel = Field(default_factory=TierModel)
+    worker: TierModel = Field(default_factory=TierModel)
+    embed: TierModel = Field(default_factory=lambda: TierModel(model=EMBED_MODEL))
+    max_spend_usd: float = 0.0
+    temperature: float = 0.7
+    team_file: Path | None = None  # defaults to the repo/bundle team.yaml
+
+    @property
+    def db_path(self) -> Path:
+        return self.app_data_dir / "adteam.db"
+
+    @property
+    def checkpoint_path(self) -> Path:
+        return self.app_data_dir / "checkpoints.db"
+
+    @property
+    def logs_dir(self) -> Path:
+        return self.app_data_dir / "logs"
+
+    def preset_obj(self, name: str | None = None) -> Preset:
+        return PRESETS[name or self.preset]
+
+    def tier_model(self, tier: Tier, preset: str | None = None) -> TierModel:
+        """Resolve a tier to a provider + model, falling back to the preset."""
+        cfg: TierModel = getattr(self, tier)
+        if cfg.model:
+            return cfg
+        p = self.preset_obj(preset)
+        model = p.strategic_model if tier == "strategic" else p.worker_model
+        return cfg.model_copy(update={"model": model})
+
+    def ensure_dirs(self) -> None:
+        for d in (self.app_data_dir, self.campaigns_dir, self.logs_dir):
+            d.mkdir(parents=True, exist_ok=True)
+
+
+def project_root() -> Path:
+    """Folder holding team.yaml, playbooks/ and data/ (repo root, or the PyInstaller bundle)."""
+    bundle = getattr(sys, "_MEIPASS", None)
+    if bundle:
+        return Path(bundle)
+    return Path(__file__).resolve().parent.parent
+
+
+def user_settings_file(app_data_dir: Path | None = None) -> Path:
+    return (app_data_dir or _default_app_data()) / "settings.json"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    data: dict = {}
+    f = user_settings_file(
+        Path(os.environ["ADTEAM_APP_DATA_DIR"]) if "ADTEAM_APP_DATA_DIR" in os.environ else None
+    )
+    if f.exists():
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            data = {}
+    # Environment variables win over the saved file.
+    env_keys = {k[len("ADTEAM_") :].lower() for k in os.environ if k.startswith("ADTEAM_")}
+    data = {k: v for k, v in data.items() if k not in env_keys}
+    s = Settings(**data)
+    s.ensure_dirs()
+    return s
+
+
+def save_user_settings(updates: dict) -> Settings:
+    s = get_settings()
+    f = user_settings_file(s.app_data_dir)
+    current: dict = {}
+    if f.exists():
+        try:
+            current = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            current = {}
+    current.update(updates)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(current, indent=2, default=str), encoding="utf-8")
+    get_settings.cache_clear()
+    return get_settings()

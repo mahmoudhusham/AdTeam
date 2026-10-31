@@ -1,0 +1,154 @@
+"""The P2 GUI journey, entirely in the browser, with the fake LLM and a mock Ollama."""
+
+from __future__ import annotations
+
+import re
+
+import pytest
+from playwright.sync_api import Page, expect
+
+from tests.e2e.conftest import TOKEN, shot
+
+pytestmark = pytest.mark.e2e
+T = 20_000  # ms
+
+
+def test_full_journey(page: Page, app_url: str):
+    page.set_viewport_size({"width": 1366, "height": 768})
+    page.goto(f"{app_url}/?token={TOKEN}")
+
+    # --- first-run setup (Ollama mocked) ---
+    expect(page).to_have_url(re.compile(r"/setup"), timeout=T)
+    shot(page, "01_setup_welcome")
+    page.get_by_test_id("setup-next").click()
+    page.get_by_test_id("setup-preset-speed").click()
+    shot(page, "02_setup_hardware")
+    page.get_by_test_id("setup-next").click()
+    expect(page.get_by_text(re.compile("running", re.I)).first).to_be_visible(timeout=T)
+    shot(page, "03_setup_engine")
+    page.get_by_test_id("setup-next").click()
+    page.get_by_test_id("setup-download-nomic-embed-text").click()
+    expect(page.get_by_text(re.compile(r"100|ready|done|downloaded", re.I)).first).to_be_visible(timeout=T)
+    shot(page, "04_setup_models")
+    page.get_by_test_id("setup-next").click()
+    page.get_by_test_id("setup-finish").click()
+
+    # --- home ---
+    expect(page.get_by_test_id("new-campaign")).to_be_visible(timeout=T)
+    expect(page.get_by_test_id("engine-light")).to_be_visible()
+    shot(page, "05_home_empty")
+    page.get_by_test_id("new-campaign").click()
+
+    # --- wizard ---
+    expect(page.get_by_test_id("field-name")).to_be_visible(timeout=T)
+    page.get_by_test_id("field-name").fill("GlowBrew")
+    page.get_by_test_id("field-one_liner").fill("Café-quality cold brew at home, no mess")
+    page.get_by_test_id("field-category").fill("Kitchen & coffee equipment")
+    page.get_by_test_id("help-write").click()
+    page.get_by_test_id("help-write-notes").fill("glass cold brew maker, steel filter, 8 servings")
+    page.get_by_test_id("help-write-submit").click()
+    expect(page.get_by_test_id("field-description")).not_to_have_value("", timeout=T)
+    expect(page.get_by_test_id("saved-indicator")).to_be_visible(timeout=T)
+    shot(page, "06_wizard_product")
+    page.get_by_test_id("wizard-next").click()
+
+    page.get_by_test_id("field-country").fill("US")
+    page.get_by_test_id("field-who_buys").fill("Iced-coffee lovers aged 25-44")
+    shot(page, "07_wizard_audience")
+    page.get_by_test_id("wizard-next").click()
+
+    page.get_by_test_id("not-sure").click()
+    page.get_by_test_id("goal-launch").click()
+    page.get_by_test_id("field-budget").fill("8000")
+    shot(page, "08_wizard_goal")
+    page.get_by_test_id("wizard-next").click()
+
+    page.get_by_test_id("field-brand_voice").fill("Warm, upbeat, a little witty")
+    chips = page.get_by_test_id("chips-must_not_say").locator("input")
+    chips.fill("best in the world")
+    chips.press("Enter")
+    shot(page, "09_wizard_brand")
+    page.get_by_test_id("wizard-next").click()
+
+    page.get_by_test_id("mode-guided").click()
+    page.get_by_test_id("preset-speed").click()
+    expect(page.get_by_test_id("estimate")).to_contain_text(re.compile(r"minute", re.I), timeout=T)
+    shot(page, "10_wizard_review")
+    page.get_by_test_id("wizard-start").click()
+
+    # --- team at work + decisions ---
+    expect(page.get_by_test_id("activity-feed")).to_be_visible(timeout=T)
+    shot(page, "11_team_at_work")
+    expect(page.get_by_test_id("brief-key_message")).to_be_visible(timeout=60_000)
+    shot(page, "12_decision_brief")
+    page.get_by_test_id("brief-key_message").fill("Cold brew, zero fuss.")
+    page.get_by_test_id("approve-brief").click()
+
+    expect(page.get_by_test_id("concept-card-1")).to_be_visible(timeout=60_000)
+    shot(page, "13_decision_concept")
+    page.get_by_test_id("pick-concept-1").click()
+
+    # --- workspace ---
+    expect(page.get_by_test_id("tab-overview")).to_be_visible(timeout=90_000)
+    expect(page.get_by_test_id("sim-badge").first).to_be_visible(timeout=T)
+    expect(page.get_by_test_id("kpi-conversions")).to_contain_text(re.compile(r"could be", re.I))
+    shot(page, "14_workspace_overview")
+
+    page.get_by_test_id("tab-ads").click()
+    first_edit = page.locator("[data-testid^='edit-']").first
+    expect(first_edit).to_be_visible(timeout=T)
+    tid = first_edit.get_attribute("data-testid") or ""
+    plat, idx = tid.split("-")[1], tid.split("-")[-1]
+    shot(page, "15_workspace_ads")
+    first_edit.click()
+    ad = page.get_by_test_id(f"ad-{plat}-{idx}")
+    ad.locator("input, textarea").nth(1).fill("The ten-second upgrade")
+    page.get_by_test_id(f"save-{plat}-{idx}").click()
+    expect(ad).to_contain_text("The ten-second upgrade", timeout=T)
+    page.get_by_test_id(f"undo-{plat}").click()
+    expect(ad).not_to_contain_text("The ten-second upgrade", timeout=T)
+
+    # every other tab opens and shows a friendly state
+    for tab in ("plan", "partners", "pr", "results", "compliance", "learnings", "export"):
+        page.get_by_test_id(f"tab-{tab}").click()
+        expect(page.locator("main")).not_to_contain_text("Traceback")
+
+    page.get_by_role("link", name=re.compile("home", re.I)).first.click()
+    expect(page.locator("[data-testid^='campaign-card-']").first).to_be_visible(timeout=T)
+    shot(page, "16_home_with_campaign")
+
+
+SCREENS = [
+    ("home", "/"),
+    ("glossary", "/glossary"),
+]
+
+
+@pytest.mark.parametrize("w,h", [(1366, 768), (1920, 1080)])
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_screenshots_all_sizes(browser, app_url: str, w: int, h: int, scheme: str):
+    """Capture every screen at both sizes, light and dark, for visual QA."""
+    import httpx
+
+    ctx = browser.new_context(viewport={"width": w, "height": h}, color_scheme=scheme)
+    page = ctx.new_page()
+    hdr = {"Authorization": f"Bearer {TOKEN}"}
+    httpx.post(f"{app_url}/api/system/first-run-done", headers=hdr)
+    demo = httpx.post(f"{app_url}/api/demo", headers=hdr, timeout=60).json()
+    draft = httpx.post(f"{app_url}/api/campaigns", headers=hdr, json={"product": {"name": "Shiftly"}}).json()
+    page.goto(f"{app_url}/?token={TOKEN}")
+    screens = SCREENS + [
+        ("setup", "/setup"),
+        ("wizard", f"/new/{draft['id']}"),
+        ("overview", f"/campaign/{demo['id']}/overview"),
+        ("ads", f"/campaign/{demo['id']}/ads"),
+        ("plan_placeholder", f"/campaign/{demo['id']}/plan"),
+    ]
+    for name, path in screens:
+        page.goto(f"{app_url}{path}")
+        page.wait_for_load_state("networkidle")
+        page.wait_for_timeout(400)
+        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1"), \
+            f"{name} scrolls horizontally at {w}x{h}"
+        shot(page, f"all_{name}")
+    ctx.close()

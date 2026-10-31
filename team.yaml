@@ -1,0 +1,48 @@
+# How the 17 roles are grouped into agents. The graph is generated from this file.
+# preset: lean11 | full17 | custom
+preset: lean11
+
+presets:
+  lean11:
+    description: "11 agents. Related roles share one agent; two roles run as plain code."
+    agents:
+      account_director:  {title: "Account Director",  roles: [account_director],             tier: strategic, avatar: compass}
+      planner:           {title: "Planner",           roles: [researcher, product_marketing], tier: worker,    avatar: magnifier}
+      strategist:        {title: "Strategist",        roles: [strategist],                   tier: strategic, avatar: chess}
+      creative_director: {title: "Creative Director", roles: [creative_director],            tier: strategic, avatar: spark}
+      copywriter:        {title: "Copywriter",        roles: [copywriter, social_media],     tier: worker,    avatar: pen}
+      art_director:      {title: "Art Director",      roles: [art_director],                 tier: worker,    avatar: palette}
+      media_planner:     {title: "Media Planner",     roles: [media_planner],                tier: worker,    avatar: chart}
+      partnerships_pr:   {title: "Partnerships & PR", roles: [partnerships, pr],             tier: worker,    avatar: handshake}
+      critic:            {title: "Critic",            roles: [critic],                       tier: strategic, avatar: shield}
+      compliance:        {title: "Compliance",        roles: [compliance],                   tier: worker,    avatar: check}
+      analyst:           {title: "Analyst",           roles: [analyst, retrospective],       tier: strategic, avatar: graph}
+    code_roles: [marketing_ops, video_producer]
+
+  full17:
+    description: "One agent per role. Marketing ops and video producer also become AI agents."
+    agents:
+      account_director:  {title: "Account Director",   roles: [account_director],  tier: strategic, avatar: compass}
+      researcher:        {title: "Researcher",         roles: [researcher],        tier: worker,    avatar: magnifier}
+      product_marketing: {title: "Product Marketer",   roles: [product_marketing], tier: worker,    avatar: target}
+      strategist:        {title: "Strategist",         roles: [strategist],        tier: strategic, avatar: chess}
+      creative_director: {title: "Creative Director",  roles: [creative_director], tier: strategic, avatar: spark}
+      copywriter:        {title: "Copywriter",         roles: [copywriter],        tier: worker,    avatar: pen}
+      social_media:      {title: "Social Media Lead",  roles: [social_media],      tier: worker,    avatar: chat}
+      art_director:      {title: "Art Director",       roles: [art_director],      tier: worker,    avatar: palette}
+      video_producer:    {title: "Video Producer",     roles: [video_producer],    tier: worker,    avatar: clapper}
+      media_planner:     {title: "Media Planner",      roles: [media_planner],     tier: worker,    avatar: chart}
+      partnerships:      {title: "Partnerships Lead",  roles: [partnerships],      tier: worker,    avatar: handshake}
+      pr:                {title: "PR Lead",            roles: [pr],                tier: worker,    avatar: megaphone}
+      marketing_ops:     {title: "Marketing Ops",      roles: [marketing_ops],     tier: worker,    avatar: gear}
+      compliance:        {title: "Compliance",         roles: [compliance],        tier: worker,    avatar: check}
+      critic:            {title: "Critic",             roles: [critic],            tier: strategic, avatar: shield}
+      analyst:           {title: "Analyst",            roles: [analyst],           tier: strategic, avatar: graph}
+      retrospective:     {title: "Retrospective Lead", roles: [retrospective],     tier: strategic, avatar: loop}
+    code_roles: []
+
+  # Filled in from Settings -> Team. Same shape as the presets above.
+  custom:
+    description: "Your own grouping of roles into agents."
+    agents: {}
+    code_roles: []
