@@ -69,6 +69,8 @@ class Preset(BaseModel):
     copy_platforms: int
     copy_variants: int
     personas: int
+    social_posts: int
+    partners: int
     mc_draws: int
     parallel: bool
 
@@ -85,6 +87,8 @@ PRESETS: dict[str, Preset] = {
         copy_platforms=2,
         copy_variants=2,
         personas=4,
+        social_posts=4,
+        partners=2,
         mc_draws=2000,
         parallel=False,
     ),
@@ -99,6 +103,8 @@ PRESETS: dict[str, Preset] = {
         copy_platforms=2,
         copy_variants=2,
         personas=8,
+        social_posts=6,
+        partners=3,
         mc_draws=2000,
         parallel=False,
     ),
@@ -113,6 +119,8 @@ PRESETS: dict[str, Preset] = {
         copy_platforms=3,
         copy_variants=4,
         personas=12,
+        social_posts=10,
+        partners=5,
         mc_draws=4000,
         parallel=True,
     ),

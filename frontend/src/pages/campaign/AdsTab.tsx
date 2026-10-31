@@ -1,32 +1,63 @@
-// Ads & content: generic phone-frame previews grouped by platform, with inline copy editing.
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactElement } from 'react';
+// Ads & content: generic phone-frame previews grouped by platform, with inline copy editing,
+// approve/reject, "Make another version", the storyboard and landing page + email copy.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { plainT } from '../../i18n';
-import { IconPencil, IconUndo } from '../../components/icons';
-import { Button } from '../../components/ui/button';
+import { EditableText } from '../../components/EditableText';
+import { IconCheck, IconPencil, IconUndo, IconX } from '../../components/icons';
 import { Term } from '../../components/Term';
+import { Badge } from '../../components/ui/badge';
+import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
 import { Input, Textarea } from '../../components/ui/input';
 import { EmptyState } from '../../components/ui/misc';
 import { useToast } from '../../components/ui/toast';
-import { Tooltip } from '../../components/ui/tooltip';
+import { plainT } from '../../i18n';
 import { api } from '../../lib/api';
 import { platformName } from '../../lib/format';
 import { errorText, keys } from '../../lib/queries';
-import type { AdVariant, Artifacts, CampaignDetail, PlatformCopy } from '../../lib/types';
-import { safeId } from '../../lib/utils';
+import type {
+  AdVariant,
+  Artifacts,
+  AssetStatus,
+  CampaignDetail,
+  LandingEmail,
+  PlatformCopy,
+  Storyboard,
+} from '../../lib/types';
+import { cn, safeId } from '../../lib/utils';
+import { normalizeVariant, withPlatformNames } from '../../lib/workspace';
 import en from '../../locales/en.json';
+
+const pName = (id: string) => platformName(plainT, id, en.platforms);
+const named = (text: string) => withPlatformNames(text, en.platforms);
 
 export function AdsTab({ campaign, arts }: { campaign: CampaignDetail; arts: Artifacts }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
   const copy = arts.copy ?? {};
   const platforms = Object.keys(copy);
   const concept = arts.concepts?.concepts?.[arts.concepts.chosen_index ?? 0];
+  const status = arts.asset_status ?? {};
+  const sb = arts.storyboard;
+  const sbPlatform = sb && platforms.includes(sb.platform) ? sb.platform : null;
+
+  const setAsset = useMutation({
+    mutationFn: (v: { platform: string; index: number; status: 'approved' | 'rejected' | null }) =>
+      api.assetStatus(campaign.id, v.platform, v.index, v.status),
+    onSuccess: (r) =>
+      qc.setQueryData<Artifacts>(keys.artifacts(campaign.id), (old) =>
+        old ? { ...old, asset_status: r.asset_status } : old,
+      ),
+    onError: (e) => toast(errorText(e, t('ads.statusFailed')), 'danger'),
+  });
+
   if (!platforms.length) return <EmptyState title={t('ads.empty')} />;
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-10">
       <p className="text-sm text-muted">{t('ads.intro')}</p>
+      {arts.asset_review && <AssetReview review={arts.asset_review} />}
       {platforms.map((p) => (
         <PlatformGroup
           key={p}
@@ -34,10 +65,83 @@ export function AdsTab({ campaign, arts }: { campaign: CampaignDetail; arts: Art
           platform={p}
           pc={copy[p]}
           keyVisual={concept?.key_visual ?? ''}
-        />
+          status={status}
+          onStatus={(index, s) => setAsset.mutate({ platform: p, index, status: s })}
+        >
+          {sbPlatform === p && sb && (
+            <StoryboardView sb={sb} plan={arts.video_plan} scrubbed={arts.storyboard_scrubbed} />
+          )}
+        </PlatformGroup>
       ))}
+      {sb && !sbPlatform && (
+        <StoryboardView sb={sb} plan={arts.video_plan} scrubbed={arts.storyboard_scrubbed} />
+      )}
+      {arts.landing_email && <LandingEmailView campaignId={campaign.id} le={arts.landing_email} />}
     </div>
   );
+}
+
+function AssetReview({ review }: { review: NonNullable<Artifacts['asset_review']> }) {
+  const { t } = useTranslation();
+  if (!review.notes?.length && !review.rationale) return null;
+  return (
+    <Card className="p-5" data-testid="asset-review">
+      <h2 className="text-base font-semibold">{t('ads.cdReview')}</h2>
+      {review.rationale && (
+        <p className="mt-1 text-sm leading-relaxed text-muted" dir="auto">
+          {named(review.rationale)}
+        </p>
+      )}
+      {review.notes?.length > 0 && (
+        <ul className="mt-3 flex flex-col gap-2">
+          {review.notes.map((n, i) => (
+            <li key={i} className="flex items-start gap-2 text-sm">
+              <Badge tone={n.approved ? 'ok' : 'warn'}>
+                {n.approved ? t('ads.reviewOk') : t('ads.reviewRevise')}
+              </Badge>
+              <span dir="auto">
+                <span className="font-medium">{named(n.asset)}</span>
+                {n.note && <>: {named(n.note)}</>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function useAnotherVersion(campaignId: string, platform: string) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [jobId, setJobId] = useState<string | null>(null);
+  const start = useMutation({
+    mutationFn: () => api.anotherVersion(campaignId, platform),
+    onSuccess: (r) => setJobId(r.job_id),
+    onError: (e) => toast(errorText(e, t('ads.anotherFailed')), 'danger'),
+  });
+  const job = useQuery({
+    queryKey: ['job', campaignId, jobId],
+    queryFn: () => api.job(campaignId, jobId as string),
+    enabled: Boolean(jobId),
+    refetchInterval: (q) =>
+      q.state.data?.status === 'done' || q.state.data?.status === 'error' ? false : 2000,
+  });
+  const status = job.data?.status;
+  useEffect(() => {
+    if (!jobId || !status) return;
+    if (status === 'done') {
+      void qc.invalidateQueries({ queryKey: keys.artifacts(campaignId) });
+      toast(t('ads.anotherDone'), 'ok');
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setJobId(null);
+    } else if (status === 'error') {
+      toast(job.data?.error || t('ads.anotherFailed'), 'danger');
+      setJobId(null);
+    }
+  }, [status, jobId, campaignId, qc, toast, t, job.data?.error]);
+  return { busy: start.isPending || Boolean(jobId), run: () => start.mutate() };
 }
 
 function PlatformGroup({
@@ -45,18 +149,25 @@ function PlatformGroup({
   platform,
   pc,
   keyVisual,
+  status,
+  onStatus,
+  children,
 }: {
   campaignId: string;
   platform: string;
   pc: PlatformCopy;
   keyVisual: string;
+  status: AssetStatus;
+  onStatus: (index: number, s: 'approved' | 'rejected' | null) => void;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const toast = useToast();
   const [canUndo, setCanUndo] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
-  const name = platformName(plainT, platform, en.platforms);
+  const another = useAnotherVersion(campaignId, platform);
+  const name = pName(platform);
   const pid = safeId(platform);
 
   const apply = (r: { copy: unknown; can_undo: boolean }) => {
@@ -86,7 +197,8 @@ function PlatformGroup({
     },
   });
 
-  const variants = pc.variants ?? [];
+  const variants = (pc.variants ?? []).map(normalizeVariant);
+  const isVideo = /video/i.test(pc.format ?? '');
 
   return (
     <section
@@ -113,18 +225,29 @@ function PlatformGroup({
           >
             <IconUndo /> {t('ads.undo')}
           </Button>
-          <Later>
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-disabled="true"
-              className="cursor-not-allowed opacity-60"
-            >
-              {t('ads.makeAnother')}
-            </Button>
-          </Later>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid={`another-version-${platform}`}
+            disabled={another.busy}
+            aria-busy={another.busy}
+            onClick={another.run}
+          >
+            {another.busy && (
+              <span
+                className="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+                aria-hidden="true"
+              />
+            )}
+            {another.busy ? t('ads.writingAnother') : t('ads.makeAnother')}
+          </Button>
         </div>
       </div>
+      {another.busy && (
+        <p className="text-sm text-muted" role="status">
+          {t('ads.writingAnotherNote')}
+        </p>
+      )}
       <ul className="grid justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {variants.map((v, i) => (
           <li key={i} className="w-full max-w-[19rem]">
@@ -134,9 +257,11 @@ function PlatformGroup({
               index={i}
               variant={v}
               keyVisual={keyVisual}
-              isVideo={/video/i.test(pc.format ?? '')}
+              isVideo={isVideo}
               editing={editing === i}
               saving={save.isPending}
+              status={status[`${platform}:${i}`] ?? null}
+              onStatus={(s) => onStatus(i, s)}
               onEdit={() => setEditing(i)}
               onCancel={() => setEditing(null)}
               onSave={(nv) => save.mutate(variants.map((x, k) => (k === i ? nv : x)))}
@@ -175,27 +300,16 @@ function PlatformGroup({
               <div>
                 <h3 className="text-sm font-semibold">{t('ads.why')}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted" dir="auto">
-                  {withPlatformNames(pc.rationale)}
+                  {named(pc.rationale)}
                 </p>
               </div>
             )}
           </div>
         </Card>
       )}
+      {children}
     </section>
   );
-}
-
-/** Model text says "meta"/"tiktok"; show the display names users know. */
-function withPlatformNames(text: string): string {
-  return text.replace(/\b(meta|tiktok|youtube|linkedin|google_search|snapchat)\b/gi, (m) =>
-    platformName(plainT, m.toLowerCase(), en.platforms),
-  );
-}
-
-function Later({ children }: { children: ReactElement }) {
-  const { t } = useTranslation();
-  return <Tooltip content={t('common.comingLater')}>{children}</Tooltip>;
 }
 
 function AdCard({
@@ -207,6 +321,8 @@ function AdCard({
   isVideo,
   editing,
   saving,
+  status,
+  onStatus,
   onEdit,
   onCancel,
   onSave,
@@ -219,6 +335,8 @@ function AdCard({
   isVideo: boolean;
   editing: boolean;
   saving: boolean;
+  status: 'approved' | 'rejected' | null;
+  onStatus: (s: 'approved' | 'rejected' | null) => void;
   onEdit: () => void;
   onCancel: () => void;
   onSave: (v: AdVariant) => void;
@@ -237,8 +355,16 @@ function AdCard({
     <div className="flex flex-col gap-3">
       <figure
         data-testid={`ad-${platform}-${index}`}
+        data-status={status ?? 'none'}
         aria-label={t('ads.preview', { n: index + 1, platform: platformLabel })}
-        className="rounded-[2rem] border-[6px] border-border-strong bg-surface p-3 shadow-card"
+        className={cn(
+          'rounded-[2rem] border-[6px] bg-surface p-3 shadow-card',
+          status === 'approved'
+            ? 'border-ok/60'
+            : status === 'rejected'
+              ? 'border-danger/50 opacity-75'
+              : 'border-border-strong',
+        )}
       >
         <div className="mx-auto mb-2 h-1.5 w-14 rounded-full bg-border" aria-hidden="true" />
         <div className="mb-2 flex items-center justify-between px-1">
@@ -303,7 +429,17 @@ function AdCard({
         )}
       </figure>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="me-auto text-xs text-muted">{t('ads.variant', { n: index + 1 })}</span>
+        <span className="me-auto flex items-center gap-2 text-xs text-muted">
+          {t('ads.variant', { n: index + 1 })}
+          {status && (
+            <Badge
+              tone={status === 'approved' ? 'ok' : 'danger'}
+              data-testid={`status-${platform}-${index}`}
+            >
+              {status === 'approved' ? t('ads.approved') : t('ads.rejected')}
+            </Badge>
+          )}
+        </span>
         {editing ? (
           <>
             <Button size="sm" variant="secondary" onClick={onCancel}>
@@ -331,29 +467,181 @@ function AdCard({
             >
               <IconPencil className="size-3.5" /> {t('common.edit')}
             </Button>
-            <Later>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-disabled="true"
-                className="cursor-not-allowed opacity-60"
-              >
-                {t('ads.approve')}
-              </Button>
-            </Later>
-            <Later>
-              <Button
-                size="sm"
-                variant="secondary"
-                aria-disabled="true"
-                className="cursor-not-allowed opacity-60"
-              >
-                {t('ads.reject')}
-              </Button>
-            </Later>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid={`approve-${platform}-${index}`}
+              aria-pressed={status === 'approved'}
+              aria-label={t('ads.approveLabel', { n: index + 1, platform: platformLabel })}
+              className={cn(status === 'approved' && 'border-ok bg-ok-soft text-ok')}
+              onClick={() => onStatus(status === 'approved' ? null : 'approved')}
+            >
+              <IconCheck className="size-3.5" /> {t('ads.approve')}
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              data-testid={`reject-${platform}-${index}`}
+              aria-pressed={status === 'rejected'}
+              aria-label={t('ads.rejectLabel', { n: index + 1, platform: platformLabel })}
+              className={cn(status === 'rejected' && 'border-danger bg-danger-soft text-danger')}
+              onClick={() => onStatus(status === 'rejected' ? null : 'rejected')}
+            >
+              <IconX className="size-3.5" /> {t('ads.reject')}
+            </Button>
           </>
         )}
       </div>
     </div>
+  );
+}
+
+function StoryboardView({
+  sb,
+  plan,
+  scrubbed,
+}: {
+  sb: Storyboard;
+  plan: Artifacts['video_plan'];
+  scrubbed?: string[];
+}) {
+  const { t } = useTranslation();
+  const total = (sb.scenes ?? []).reduce((s, x) => s + (Number(x.duration_s) || 0), 0);
+  return (
+    <Card className="flex flex-col gap-4 p-5" data-testid="storyboard">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-base font-semibold">
+            {t('ads.storyboard')}
+            {sb.title && <span className="font-normal text-muted"> · {sb.title}</span>}
+          </h3>
+          <p className="text-sm text-muted">
+            {t('ads.storyboardMeta', {
+              platform: pName(sb.platform),
+              n: sb.scenes?.length ?? 0,
+              s: Math.round(total || plan?.duration_s || 0),
+            })}
+          </p>
+        </div>
+        <Badge tone="neutral">{t('ads.renderLater')}</Badge>
+      </div>
+      {sb.visual_system && (
+        <p className="text-sm leading-relaxed" dir="auto">
+          <span className="font-medium">{t('ads.visualSystem')}: </span>
+          {sb.visual_system}
+        </p>
+      )}
+      <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {(sb.scenes ?? []).map((s, i) => (
+          <li
+            key={i}
+            className="flex flex-col gap-1.5 rounded-xl border border-border bg-surface-2 p-3 text-sm"
+          >
+            <div className="flex items-center justify-between">
+              <span className="font-semibold">{t('ads.scene', { n: i + 1 })}</span>
+              <span className="text-xs text-muted tabular-nums">
+                {t('ads.seconds', { count: Number(s.duration_s) || 0 })}
+              </span>
+            </div>
+            <p dir="auto">
+              <span className="text-xs font-medium text-muted">{t('ads.visual')}: </span>
+              <span className="italic">{s.visual}</span>
+            </p>
+            {s.voiceover && (
+              <p dir="auto">
+                <span className="text-xs font-medium text-muted">{t('ads.voiceover')}: </span>“
+                {s.voiceover}”
+              </p>
+            )}
+            {s.on_screen_text && (
+              <p dir="auto">
+                <span className="text-xs font-medium text-muted">{t('ads.onScreen')}: </span>
+                <span className="font-medium">{s.on_screen_text}</span>
+              </p>
+            )}
+            {s.transition && (
+              <p className="text-xs text-muted" dir="auto">
+                {t('ads.transition')}: {s.transition}
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      {sb.end_card && (
+        <p className="text-sm" dir="auto">
+          <span className="font-medium">{t('ads.endCard')}: </span>
+          {sb.end_card}
+        </p>
+      )}
+      {sb.image_prompts?.length > 0 && (
+        <div>
+          <h4 className="text-sm font-semibold">{t('ads.imagePrompts')}</h4>
+          <p className="text-xs text-muted">{t('ads.imagePromptsHint')}</p>
+          <ul className="mt-1 list-disc ps-5 text-sm">
+            {sb.image_prompts.map((p) => (
+              <li key={p} dir="auto">
+                {p}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {scrubbed && scrubbed.length > 0 && (
+        <p className="text-xs text-muted">{t('ads.scrubbed', { names: scrubbed.join(', ') })}</p>
+      )}
+      <p className="text-sm text-muted">{t('ads.videoLater')}</p>
+    </Card>
+  );
+}
+
+function LandingEmailView({ campaignId, le }: { campaignId: string; le: LandingEmail }) {
+  const { t } = useTranslation();
+  const text = (k: keyof LandingEmail, label: string, multiline = false) => (
+    <EditableText
+      campaignId={campaignId}
+      textKey={`landing_email.${k}`}
+      value={String(le[k] ?? '')}
+      label={label}
+      multiline={multiline}
+      headingLevel="h4"
+    />
+  );
+  return (
+    <section aria-labelledby="le-h" data-testid="landing-email" className="flex flex-col gap-4">
+      <h2 id="le-h" className="text-lg font-semibold">
+        {t('ads.landingEmail')}
+      </h2>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="flex flex-col gap-4 p-5">
+          <h3 className="text-base font-semibold">{t('ads.landingPage')}</h3>
+          {text('landing_headline', t('ads.landingHeadline'))}
+          {text('landing_subhead', t('ads.landingSubhead'), true)}
+          {le.landing_bullets?.length > 0 && (
+            <div>
+              <h4 className="text-sm font-semibold">{t('ads.landingBullets')}</h4>
+              <ul className="mt-1 list-disc ps-5 text-sm">
+                {le.landing_bullets.map((b) => (
+                  <li key={b} dir="auto">
+                    {b}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {text('landing_cta', t('ads.landingCta'))}
+        </Card>
+        <Card className="flex flex-col gap-4 p-5">
+          <h3 className="text-base font-semibold">{t('ads.email')}</h3>
+          {text('email_subject', t('ads.emailSubject'))}
+          {text('email_preview', t('ads.emailPreview'))}
+          {text('email_body', t('ads.emailBody'), true)}
+        </Card>
+      </div>
+      {le.rationale && (
+        <p className="text-sm text-muted" dir="auto">
+          {named(le.rationale)}
+        </p>
+      )}
+    </section>
   );
 }

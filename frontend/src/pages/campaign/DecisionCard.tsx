@@ -10,8 +10,9 @@ import { Message } from '../../components/ui/misc';
 import { useToast } from '../../components/ui/toast';
 import { api } from '../../lib/api';
 import { errorText, keys } from '../../lib/queries';
-import type { Brief, CampaignDetail, Concept, Decision } from '../../lib/types';
+import type { Brief, CampaignDetail, Concept, CriticNote, Decision } from '../../lib/types';
 import { cn } from '../../lib/utils';
+import { asList } from '../../lib/workspace';
 
 function useAnswer(campaignId: string, decisionId: string) {
   const qc = useQueryClient();
@@ -68,8 +69,6 @@ export function DecisionCard({
     </Shell>
   );
 }
-
-const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
 
 function BriefDecision({ campaign, decision }: { campaign: CampaignDetail; decision: Decision }) {
   const { t } = useTranslation();
@@ -202,8 +201,10 @@ function ConceptDecision({ campaign, decision }: { campaign: CampaignDetail; dec
     concepts: Concept[];
     chosen_index: number;
     choice_reason: string;
+    critic_notes?: CriticNote[];
   };
   const concepts = Array.isArray(payload.concepts) ? payload.concepts : [];
+  const critic = Array.isArray(payload.critic_notes) ? payload.critic_notes : [];
   const answer = useAnswer(campaign.id, decision.id);
   const [round, setRound] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -251,6 +252,7 @@ function ConceptDecision({ campaign, decision }: { campaign: CampaignDetail; dec
                   </p>
                 </div>
               )}
+              <CriticNotes note={critic.find((n) => n.concept_index === i)} index={i} />
 
               <Button
                 data-testid={`pick-concept-${i}`}
@@ -319,6 +321,48 @@ function ConceptDecision({ campaign, decision }: { campaign: CampaignDetail; dec
         )}
       </div>
     </Shell>
+  );
+}
+
+function CriticNotes({ note, index }: { note: CriticNote | undefined; index: number }) {
+  const { t } = useTranslation();
+  if (!note) return null;
+  const strengths = asList(note.strengths);
+  const concerns = asList(note.concerns);
+  return (
+    <div
+      data-testid={`critic-notes-${index}`}
+      className="rounded-lg border border-border bg-surface-2 p-3 text-sm"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-muted">{t('decision.criticNotes')}</p>
+        <Badge tone="neutral">{t('decision.criticScore', { score: note.score })}</Badge>
+      </div>
+      {strengths.length > 0 && (
+        <>
+          <p className="mt-2 text-xs font-medium text-ok">{t('decision.strengths')}</p>
+          <ul className="list-disc ps-5">
+            {strengths.map((s) => (
+              <li key={s} dir="auto">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {concerns.length > 0 && (
+        <>
+          <p className="mt-2 text-xs font-medium text-warn">{t('decision.concerns')}</p>
+          <ul className="list-disc ps-5">
+            {concerns.map((s) => (
+              <li key={s} dir="auto">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 

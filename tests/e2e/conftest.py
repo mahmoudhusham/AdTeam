@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import socket
@@ -124,14 +125,12 @@ def shot(page, name: str, *, full_page: bool = True) -> Path:
     scheme = page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches") and "dark" or "light"
     path = SHOTS / f"{name}_{vp['width']}x{vp['height']}_{scheme}.png"
     # Let transient toasts and "Checking..." states settle so captures show the real screen.
-    try:
+    with contextlib.suppress(Exception):  # capture anyway
         page.wait_for_function(
             "!document.querySelector('[data-testid=toast], [role=status].toast') && "
             "!/Checking/.test(document.querySelector('[data-testid=engine-light]')?.textContent || '')",
             timeout=8000,
         )
-    except Exception:  # noqa: BLE001 - capture anyway
-        pass
     # A sticky header lands mid-image in full-page captures; unstick it while capturing.
     page.add_style_tag(content="header{position:static !important}")
     page.screenshot(path=str(path), full_page=full_page)

@@ -160,3 +160,62 @@ def test_file_route_on_draft_is_404(client):
     c = client.post("/api/campaigns", json={"product": {}}, headers=auth()).json()
     assert client.get(f"/api/campaigns/{c['id']}/file?path=brief.md", headers=auth()).status_code == 404
     assert client.get("/api/health?token=t%C3%A9st").status_code == 401
+
+
+def _done_campaign(client):
+    c = client.post("/api/campaigns", json={"product": _product()}, headers=auth()).json()
+    client.post(f"/api/campaigns/{c['id']}/start", json={"mode": "autopilot", "preset": "speed",
+                                                         "backend": "fake"}, headers=auth())
+    _drain_worker()
+    return c["id"]
+
+
+def test_export_needs_compliance_ticks_then_works(client):
+    cid = _done_campaign(client)
+    arts = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()
+    need = [x for x in arts["compliance"]["checks"] if x["needs_human"]]
+    if need:
+        r = client.get(f"/api/campaigns/{cid}/export/zip", headers=auth())
+        assert r.status_code == 409 and "tick" in r.json()["detail"]
+        for x in need:
+            client.put(f"/api/campaigns/{cid}/compliance/{x['id']}", json={"ticked": True}, headers=auth())
+    r = client.get(f"/api/campaigns/{cid}/export/zip", headers=auth())
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    import io
+    import zipfile
+
+    names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    assert "report.html" in names and "media_plan.csv" in names and not any(n.startswith("_state") for n in names)
+
+
+def test_asset_status_text_edit_and_new_version(client):
+    cid = _done_campaign(client)
+    r = client.put(f"/api/campaigns/{cid}/assets/meta/0", json={"status": "approved"}, headers=auth())
+    assert r.json()["asset_status"] == {"meta:0": "approved"}
+    r = client.put(f"/api/campaigns/{cid}/text", json={"key": "pr_kit.headline", "value": "New headline"}, headers=auth())
+    assert r.json()["can_undo"]
+    arts = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()
+    assert arts["pr_kit"]["headline"] == "New headline"
+    r = client.put(f"/api/campaigns/{cid}/text", json={"key": "pr_kit.headline", "undo": True}, headers=auth())
+    assert r.json()["value"] != "New headline"
+    assert client.put(f"/api/campaigns/{cid}/text", json={"key": "brief.objective", "value": "x"},
+                      headers=auth()).status_code == 400
+    plat = next(iter(arts["copy"]))
+    n = len(arts["copy"][plat]["variants"])
+    job = client.post(f"/api/campaigns/{cid}/variants/{plat}", headers=auth()).json()["job_id"]
+    _drain_worker()
+    assert client.get(f"/api/campaigns/{cid}/jobs/{job}", headers=auth()).json()["status"] == "done"
+    arts = client.get(f"/api/campaigns/{cid}/artifacts", headers=auth()).json()
+    assert len(arts["copy"][plat]["variants"]) == n + 1
+    assert isinstance(arts["copy"][plat]["variants"][-1], dict) and arts["copy"][plat]["variants"][-1]["hook"]
+    # and exports still work with the new version in place
+    for x in arts["compliance"]["checks"]:
+        if x["needs_human"]:
+            client.put(f"/api/campaigns/{cid}/compliance/{x['id']}", json={"ticked": True}, headers=auth())
+    assert client.get(f"/api/campaigns/{cid}/export/zip", headers=auth()).status_code == 200
+
+
+def test_team_endpoint_marks_all_agents_active(client):
+    for preset in ("lean11", "full17"):
+        r = client.get(f"/api/team?preset={preset}", headers=auth())
+        assert r.status_code == 200 and all(a["active"] for a in r.json()["agents"])

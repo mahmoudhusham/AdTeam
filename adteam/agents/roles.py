@@ -14,13 +14,24 @@ from adteam import outputs
 from adteam.agents.factory import AgentSpec
 from adteam.agents.schemas import (
     Analysis,
+    AssetReview,
     Brief,
+    ComplianceReview,
+    ConceptCritique,
     Concepts,
+    Critique,
+    EditDecisionList,
+    LandingEmail,
     MediaPlan,
     Messaging,
+    Partners,
     PlatformCopy,
+    PRKit,
     Research,
+    SocialCalendar,
+    Storyboard,
     Strategy,
+    TrackingSpec,
 )
 from adteam.runtime import RunContext
 
@@ -157,7 +168,7 @@ def strategist(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         Strategy,
         "Write the strategy: one sharp insight, a creative platform, funnel objectives, a KPI "
         "tree and a 70/20/10 budget split (proven/emerging/experimental, shares sum to 1).\n\n"
-        f"{d_brief(a)}\n\n{d_research(a)}\n\n{d_messaging(a)}",
+        f"{d_brief(a)}\n\n{d_research(a)}\n\n{d_messaging(a)}{critic_feedback(state, 'critic_strategy')}",
         message="The Strategist is finding the core insight",
     )
     outputs.write_strategy(ctx.campaign_dir, s)
@@ -229,8 +240,9 @@ def copywriter(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
 
 def media_planner(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
     a = state["artifacts"]
-    # Only plan platforms that have ads written for them; budget with no creative is wasted.
-    extra = list((a.get("copy") or {}).keys()) or pick_platforms(ctx, a, 2)
+    # Same platforms the Copywriter writes for (same rule), so no budget goes to a channel
+    # without ads, even when the two run in parallel.
+    extra = pick_platforms(ctx, a, ctx.preset_obj.copy_platforms)
     pr = ctx.product
     mp = ctx.ask(
         agent,
@@ -294,13 +306,315 @@ def _headline_hint(sim: dict, ctx: RunContext) -> str | None:
     )
 
 
+# --- P3: review loops, the rest of the team ----------------------------------------
+
+
+def critic_feedback(state: dict, gate: str) -> str:
+    g = (state.get("gates") or {}).get(gate) or {}
+    if not g.get("revise") or not g.get("feedback"):
+        return ""
+    return f"\n\nThe Critic asked for a revision. Fix these points:\n{g['feedback']}"
+
+
+def critic_strategy(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    a = state["artifacts"]
+    rnd = ((state.get("gate_rounds") or {}).get("critic_strategy") or 0)
+    c = ctx.ask(
+        agent, "critic", Critique,
+        "Review this strategy with your rubric (insight_truth, distinctiveness, scroll_stopping, "
+        "brand_fit, feasibility; 1-5 each). Give a specific fix for any score under 4. "
+        "Verdict 'pass' or 'revise'.\n\n"
+        f"{d_strategy(a)}\n\n{d_messaging(a)}",
+        message="The Critic is stress-testing the strategy",
+        context={"round": rnd},
+    )
+    revise = not c.passes()
+    feedback = "\n".join(f"- {s.criterion}: {s.fix}" for s in c.scores if s.fix)
+    reviews = dict(a.get("reviews") or {})
+    reviews.setdefault("strategy", []).append(c.model_dump())
+    outputs.write_json(ctx.campaign_dir / "reviews" / "strategy_critique.json", reviews["strategy"])
+    return {"reviews": reviews, "_gate": {"revise": revise, "feedback": feedback or c.summary}}
+
+
+def critic_concepts(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    a = state["artifacts"]
+    concepts = (a.get("concepts") or {}).get("concepts", [])
+    listing = "\n".join(f"{i}. {k['title']}: {k['idea']} (headline: {k['sample_headline']})"
+                        for i, k in enumerate(concepts))
+    c = ctx.ask(
+        agent, "critic", ConceptCritique,
+        "Critique each concept honestly: strengths, concerns and a 1-5 score. "
+        f"concept_index is 0-based.\n\n{d_strategy(a)}\n\nCONCEPTS\n{listing}",
+        message="The Critic is reviewing the concepts",
+        context={"n_concepts": len(concepts)},
+    )
+    notes = [n.model_dump() for n in c.notes if n.concept_index < len(concepts)]
+    outputs.write_json(ctx.campaign_dir / "reviews" / "concept_critique.json", notes)
+    outputs.write_concepts(ctx.campaign_dir, Concepts.model_validate(a["concepts"]), notes)
+    return {"concepts": {**a["concepts"], "critic_notes": notes}}
+
+
+def copywriter_landing(ctx: RunContext, agent: AgentSpec, a: dict) -> dict:
+    le = ctx.ask(
+        agent, "copywriter", LandingEmail,
+        f"Write landing page and launch email copy for the chosen concept. {rules(ctx)}\n\n"
+        f"{d_concept(a)}\n\n{d_messaging(a)}",
+        message="The Copywriter is writing the landing page and email",
+    )
+    outputs.write_json(ctx.campaign_dir / "creative" / "copy" / "landing_email.json", le.model_dump())
+    return le.model_dump()
+
+
+def copywriter_full(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    out = copywriter(ctx, agent, state)
+    out["landing_email"] = copywriter_landing(ctx, agent, state["artifacts"])
+    return out
+
+
+def copywriter_revise(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    """Rewrite the copy the CD or Compliance flagged (a review-loop step)."""
+    a = state["artifacts"]
+    g = (state.get("gates") or {}).get(state.get("return_gate") or "", {})
+    targets = g.get("platforms") or list((a.get("copy") or {}).keys())
+    notes = g.get("feedback", "")
+    copies = dict(a.get("copy") or {})
+    p = ctx.preset_obj
+    for plat in targets:
+        if plat not in copies:
+            continue
+        old = copies[plat]
+        prev = "\n".join(f"- {v['hook']} | {v['headline']} | {v['primary_text']}" for v in old["variants"])
+        pc = ctx.ask(
+            agent, "copywriter", PlatformCopy,
+            f"Rewrite the {plat} ads (platform = {plat!r}) to fix these review notes:\n{notes}\n"
+            f"Keep what works. {rules(ctx)}\n\nCURRENT ADS\n{prev}\n\n{d_concept(a)}",
+            message=f"The Copywriter is revising the {plat.replace('_', ' ')} ads",
+            context={"platform": plat, "n_variants": p.copy_variants},
+        )
+        pc.platform = plat  # type: ignore[assignment]
+        outputs.write_copy(ctx.campaign_dir, pc)
+        copies[plat] = pc.model_dump()
+    return {"copy": copies}
+
+
+def social_media(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    a = state["artifacts"]
+    plats = pick_platforms(ctx, a, ctx.preset_obj.copy_platforms)
+    sc = ctx.ask(
+        agent, "social_media", SocialCalendar,
+        f"Plan {ctx.preset_obj.social_posts} organic social posts across the flight on "
+        f"{', '.join(plats)}. Day 1 is the first day of the flight. {rules(ctx)}\n\n{d_concept(a)}",
+        message="The Social lead is planning the posting calendar",
+    )
+    outputs.write_social_calendar(ctx.campaign_dir, sc, ctx.product)
+    return {"social_calendar": sc.model_dump()}
+
+
+def video_platform(ctx: RunContext, a: dict) -> str:
+    plats = pick_platforms(ctx, a, ctx.preset_obj.copy_platforms)
+    for pref in ("tiktok", "youtube", "snapchat", "meta"):  # vertical-video first
+        if pref in plats:
+            return pref
+    return plats[0] if plats else "meta"
+
+
+def art_director(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    from adteam.compliance.rules import scrub_storyboard
+
+    a = state["artifacts"]
+    plat = video_platform(ctx, a)
+    script = ((a.get("copy") or {}).get(plat) or {}).get("video_script", "")
+    sb = ctx.ask(
+        agent, "art_director", Storyboard,
+        f"Create the visual system and a 15-30 second vertical video storyboard for {plat} "
+        f"(platform = {plat!r}), 3-6 scenes, plus up to 3 still-image prompts. Show only generic, "
+        f"unnamed people; never a real or famous person. {rules(ctx)}\n\n{d_concept(a)}\n"
+        f"Script idea: {script or 'none yet'}",
+        message="The Art Director is storyboarding the video",
+        context={"platform": plat},
+    )
+    sb.platform = plat  # type: ignore[assignment]
+    sb, removed = scrub_storyboard(sb, ctx.product)
+    if removed:
+        ctx.say(agent, "working", "The Art Director replaced real people's names with generic people")
+    outputs.write_storyboard(ctx.campaign_dir, sb)
+    return {"storyboard": sb.model_dump(), "storyboard_scrubbed": removed}
+
+
+def video_producer_code(ctx: RunContext, state: dict) -> dict:
+    """lean11: plain code. Rendering arrives in P6; for now record the render plan."""
+    sb = state["artifacts"].get("storyboard") or {}
+    total = sum(s.get("duration_s", 0) for s in sb.get("scenes", []))
+    plan = {"status": "planned", "renders_in": "P6", "platform": sb.get("platform"),
+            "duration_s": total, "formats": ["9:16", "1:1", "16:9"]}
+    outputs.write_json(ctx.campaign_dir / "creative" / "video" / "render_plan.json", plan)
+    return {"video_plan": plan}
+
+
+def video_producer(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    """full17: an LLM edit decision list for the same renderer."""
+    sb = state["artifacts"].get("storyboard") or {}
+    scenes = "\n".join(f"{i}. {s['visual']} ({s['duration_s']}s)" for i, s in enumerate(sb.get("scenes", [])))
+    edl = ctx.ask(
+        agent, "video_producer", EditDecisionList,
+        f"Write the edit decision list for this storyboard: pacing and transition per scene and "
+        f"a music cue.\n\nSCENES\n{scenes}",
+        message="The Video Producer is planning the edit",
+    )
+    out = video_producer_code(ctx, state)
+    outputs.write_json(ctx.campaign_dir / "creative" / "video" / "edit_decisions.json", edl.model_dump())
+    return {**out, "edit_decisions": edl.model_dump()}
+
+
+def partnerships(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    a = state["artifacts"]
+    n = ctx.preset_obj.partners
+    ps = ctx.ask(
+        agent, "partnerships", Partners,
+        f"Suggest {n} creators or partners. Without verified data, describe ARCHETYPES (tier, "
+        "niche, follower range, country), not real names. Fee ranges are estimates. Every "
+        "outreach draft is a draft that is never sent, and paid posts must be disclosed.\n\n"
+        f"{ctx.product.digest()}\n\n{d_concept(a)}",
+        message="Partnerships is shortlisting creators and partners",
+    )
+    from adteam.compliance.rules import mark_unverified
+
+    plist = mark_unverified([p.model_dump() for p in ps.partners])
+    outputs.write_partners(ctx.campaign_dir, plist)
+    return {"partners": {"partners": plist, "rationale": ps.rationale}}
+
+
+def pr(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    a = state["artifacts"]
+    kit = ctx.ask(
+        agent, "pr", PRKit,
+        "Write the PR kit: a newsworthy story angle, a headline and a short press release. "
+        "Never invent quotes or numbers: write [NEEDS SOURCE] where a quote or figure belongs.\n\n"
+        f"{ctx.product.digest()}\n\n{d_strategy(a)}",
+        message="PR is writing the press kit",
+    )
+    outputs.write_pr_kit(ctx.campaign_dir, kit)
+    return {"pr_kit": kit.model_dump()}
+
+
+def cd_review(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    a = state["artifacts"]
+    copies = a.get("copy") or {}
+    listing = "\n".join(
+        f"{plat}: " + " / ".join(f"[{v['hook']} | {v['headline']}]" for v in pc["variants"])
+        for plat, pc in copies.items()
+    )
+    sb = a.get("storyboard") or {}
+    r = ctx.ask(
+        agent, "creative_director", AssetReview,
+        "Review every asset against the chosen concept and brand voice. Approve or give a note. "
+        "List in revise_platforms only platforms whose copy truly needs a rewrite.\n\n"
+        f"{d_concept(a)}\n\nCOPY\n{listing}\n\nSTORYBOARD: {sb.get('title', 'none')} - "
+        f"{len(sb.get('scenes', []))} scenes",
+        message="The Creative Director is reviewing every asset",
+        context={"platforms": list(copies)},
+    )
+    revise = [p for p in r.revise_platforms if p in copies]
+    feedback = "\n".join(f"- {n.asset}: {n.note}" for n in r.notes if not n.approved)
+    outputs.write_json(ctx.campaign_dir / "reviews" / "asset_review.json", r.model_dump())
+    return {"asset_review": r.model_dump(),
+            "_gate": {"revise": bool(revise), "feedback": feedback, "platforms": revise}}
+
+
+def marketing_ops_code(ctx: RunContext, state: dict) -> dict:
+    from adteam.ops.tracking import build_tracking_plan
+
+    plan = build_tracking_plan(ctx.product, state["artifacts"], spec=None)
+    outputs.write_tracking(ctx.campaign_dir, plan)
+    return {"tracking": {"rows": len(plan["rows"]), "campaign_name": plan["campaign_name"]}}
+
+
+def marketing_ops(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    from adteam.ops.tracking import build_tracking_plan
+
+    spec = ctx.ask(
+        agent, "marketing_ops", TrackingSpec,
+        "Define the tracking plan: a campaign name, utm_source per platform, utm_medium and the "
+        f"ad naming rule.\n\n{ctx.product.digest()}",
+        message="Marketing ops is setting up tracking",
+    )
+    plan = build_tracking_plan(ctx.product, state["artifacts"], spec=spec)
+    outputs.write_tracking(ctx.campaign_dir, plan)
+    return {"tracking": {"rows": len(plan["rows"]), "campaign_name": plan["campaign_name"]}}
+
+
+def compliance(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    from adteam.compliance.rules import run_checks
+
+    a = state["artifacts"]
+    checks = run_checks(ctx.product, a)
+    copies = a.get("copy") or {}
+    sample = "\n".join(f"{plat}: " + " / ".join(v["primary_text"] for v in pc["variants"])
+                       for plat, pc in copies.items())
+    review = ctx.ask(
+        agent, "compliance", ComplianceReview,
+        "The automatic checks found the issues below. Now judge what code can't: misleading "
+        "claims, unfair comparisons, missing disclosures, tone against the brand voice. Flag "
+        "only real problems; 'block' only for things that must not ship.\n\n"
+        f"Brand voice: {ctx.product.brand_voice or 'not given'}\n{rules(ctx)}\n"
+        f"Regulated category: {'yes' if ctx.product.regulated else 'no'}\n\n"
+        f"AUTOMATIC FINDINGS\n" + ("\n".join(f"- {c['check']}: {c['detail']}" for c in checks if c['status'] != 'pass') or "none")
+        + f"\n\nAD COPY\n{sample}\n\nPRESS RELEASE\n{(a.get('pr_kit') or {}).get('press_release', '')[:800]}",
+        message="Compliance is checking every claim and rule",
+    )
+    report = {"checks": checks, "review": review.model_dump()}
+    outputs.write_compliance(ctx.campaign_dir, report, ctx.product)
+    fixable = [c for c in checks if c["status"] == "block" and c.get("platform")]
+    llm_block = [f for f in review.flags if f.severity == "block"]
+    plats = sorted({c["platform"] for c in fixable})
+    feedback = "\n".join([f"- {c['detail']} Fix: {c['fix']}" for c in fixable]
+                         + [f"- {f.where}: {f.issue} Fix: {f.fix}" for f in llm_block])
+    revise = bool(plats) or bool(llm_block)
+    return {"compliance": report,
+            "_gate": {"revise": revise, "feedback": feedback,
+                      "platforms": plats or list(copies)}}
+
+
+def retrospective(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
+    """P3: record which learnings were applied (none exist before P5) and the new hypotheses.
+
+    Simulation can only ever produce hypotheses (anti-circularity, §5). TODO(P5): ledger.
+    """
+    a = state["artifacts"]
+    s = a.get("strategy") or {}
+    hyps = (a.get("analysis") or {}).get("hypotheses", [])
+    outputs.write_learnings_applied(ctx.campaign_dir, s.get("learnings_applied", []),
+                                    s.get("learnings_rejected", []), hyps)
+    return {"learnings": {"applied": s.get("learnings_applied", []),
+                          "rejected": s.get("learnings_rejected", []),
+                          "hypotheses": [{"statement": h, "source": "sim", "status": "hypothesis"} for h in hyps]}}
+
+
 HANDLERS: dict[str, Handler] = {
     "account_director": account_director,
     "researcher": researcher,
     "product_marketing": product_marketing,
     "strategist": strategist,
+    "critic:strategy": critic_strategy,
     "creative_director": creative_director,
-    "copywriter": copywriter,
+    "critic:concepts": critic_concepts,
+    "copywriter": copywriter_full,
+    "copywriter:revise": copywriter_revise,
+    "social_media": social_media,
+    "art_director": art_director,
+    "video_producer": video_producer,
     "media_planner": media_planner,
+    "partnerships": partnerships,
+    "pr": pr,
+    "creative_director:review": cd_review,
+    "marketing_ops": marketing_ops,
+    "compliance": compliance,
     "analyst": analyst,
+    "retrospective": retrospective,
+}
+
+# Roles that may run as plain code (team.yaml `code_roles`).
+CODE_HANDLERS = {
+    "video_producer": video_producer_code,
+    "marketing_ops": marketing_ops_code,
 }

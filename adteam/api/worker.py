@@ -71,7 +71,60 @@ def _set(model, **kw) -> None:
         s.commit()
 
 
+def run_variant_job(job: Job) -> None:
+    """'Make another version': the Copywriter writes one more ad for one platform."""
+    from adteam.agents.factory import load_team
+    from adteam.agents.roles import d_concept, d_messaging, rules
+    from adteam.agents.schemas import PlatformCopy
+    from adteam.campaign import load_artifacts, snapshot_artifacts
+    from adteam.llm import AgentOutputError
+    from adteam.outputs import write_copy
+    from adteam.product import Product
+    from adteam.runtime import RunContext
+
+    settings = get_settings()
+    with session(_db()) as s:
+        camp = s.get(Campaign, job.campaign_id)
+    _set(job, status="running", started=time.time(), heartbeat=time.time())
+    plat = json.loads(job.payload_json or "{}").get("platform", "")
+    folder = Path(camp.folder)
+    team = load_team(settings.team_file, preset=camp.team_preset)
+    agent = team.agent_for("copywriter")
+
+    def emit(ev):
+        _event(camp.id, job.id, ev.agent, ev.status, ev.plain_language_message)
+
+    ctx = RunContext(settings=settings, team=team, product=Product.model_validate(camp.product),
+                     campaign_dir=folder, preset=camp.preset, backend=camp.backend, mode="autopilot",
+                     emit=lambda ev: None if ev.partial_text else emit(ev))
+    arts = load_artifacts(folder)
+    cur = (arts.get("copy") or {}).get(plat)
+    try:
+        if not cur or agent is None:
+            raise ValueError("no copy")
+        have = "\n".join(f"- {v['hook']} | {v['headline']}" for v in cur["variants"])
+        pc = ctx.ask(
+            agent, "copywriter", PlatformCopy,
+            f"Write ONE new ad variant for {plat} (platform = {plat!r}) that is clearly different "
+            f"from these:\n{have}\n{rules(ctx)}\n\n{d_concept(arts)}\n\n{d_messaging(arts)}",
+            message=f"The Copywriter is writing another {plat.replace('_', ' ')} version",
+            context={"platform": plat, "n_variants": 1},
+        )
+        new = {**cur, "variants": cur["variants"] + [v.model_dump() for v in pc.variants[:1]]}
+        arts.setdefault("copy", {})[plat] = new
+        snapshot_artifacts(folder, arts)
+        write_copy(folder, PlatformCopy.model_validate(new))
+        _set(job, status="done", finished=time.time())
+        _event(camp.id, job.id, agent.id, "done", f"A new {plat.replace('_', ' ')} version is ready.")
+    except AgentOutputError as e:
+        _set(job, status="error", finished=time.time(), error_plain=e.plain)
+    except Exception as e:  # noqa: BLE001
+        _set(job, status="error", finished=time.time(), error_plain=_plain_error(e), error_detail=str(e))
+
+
 def run_job(job: Job) -> None:
+    if job.kind == "variant":
+        return run_variant_job(job)
     from adteam.agents.factory import load_team
     from adteam.campaign import open_checkpointer, run_campaign
     from adteam.llm import AgentOutputError

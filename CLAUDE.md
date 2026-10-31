@@ -47,9 +47,21 @@ Fake-LLM GUI for manual poking: set `ADTEAM_STRATEGIC__PROVIDER=fake`, `ADTEAM_W
 - `adteam/agents/`: `schemas.py` (all outputs, each with `rationale`), `factory.py` (team.yaml +
   playbooks -> `AgentSpec`s; validates every role is covered exactly once), `roles.py` (one handler
   per role: prompt -> LLM -> writer).
-- `adteam/graph.py`: `PIPELINE` is a list of steps keyed by **role**; `build_graph` maps roles to
-  the team's agents, merging consecutive steps owned by one agent into one node. Checkpoints
-  (`approve_brief`, `pick_concept`) are LangGraph `interrupt()`s, skipped on autopilot.
+- `adteam/graph.py`: `PIPELINE` is a list of `Step`s keyed by **role** (+ optional task, e.g.
+  `critic:strategy`) and `Parallel` blocks; `build_graph` maps roles to the team's agents,
+  merging consecutive steps of one agent into one node unless a loop jumps to them. Code roles
+  (team.yaml `code_roles`) run `roles.CODE_HANDLERS`. Review gates (`gate_back=`) loop at most
+  `max_review_rounds`; `LOOP_STEPS` (copywriter revise) run only when a gate sends work there.
+  `Parallel` fans out when `preset.parallel`, else runs branches one after another.
+  Checkpoints (`approve_brief`, `pick_concept`) are LangGraph `interrupt()`s, skipped on autopilot.
+- `adteam/compliance/rules.py`: deterministic §8 checks (must-not-say, real people in visuals,
+  unsourced numbers/quotes, superlatives, disclosure, unverified partners, regulated
+  categories, must-say). Non-pass items need a human tick (GUI) before export.
+- `adteam/ops/tracking.py`: UTM/naming + tracking_plan.csv + results import template.
+- `adteam/report/build.py`: report.md/html, matplotlib charts, PDF via headless Edge
+  (`--print-to-pdf`, absolute paths, temp profile; Chrome/Chromium fallback).
+- `adteam/api/workspace.py`: compliance ticks, asset approve/reject, text edits with undo,
+  "make another version" (a `variant` Job run by the worker), ZIP/PDF export.
 - `adteam/campaign.py`: `run_campaign()` starts / resumes (Command(resume=...)) / continues after
   a crash, using the SQLite checkpointer at `<appdata>/checkpoints.db`.
 - `adteam/sim/`: `priors.py` (P10/P90 -> lognormal/Beta), `montecarlo.py` (vectorised delivery

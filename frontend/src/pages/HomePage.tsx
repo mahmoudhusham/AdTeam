@@ -160,7 +160,6 @@ export function HomePage() {
         </section>
 
         <aside className="flex flex-col gap-4">
-
           <Card className="p-5">
             <Tooltip content={t('home.learningsHint')}>
               <h2 tabIndex={0} className="text-sm font-semibold text-muted">

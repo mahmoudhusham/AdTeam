@@ -229,20 +229,38 @@ export interface Artifacts {
     chosen_index: number;
     choice_reason: string;
     rationale: string;
+    critic_notes?: CriticNote[];
   };
+  reviews?: { strategy?: StrategyReview[] };
   copy?: Record<string, PlatformCopy>;
+  landing_email?: LandingEmail;
+  social_calendar?: { posts: SocialPost[]; rationale: string };
+  storyboard?: Storyboard;
+  storyboard_scrubbed?: string[];
+  video_plan?: {
+    status: string;
+    renders_in: string;
+    platform: string;
+    duration_s: number;
+    formats: string[];
+  };
+  partners?: { partners: Partner[]; rationale: string };
+  pr_kit?: PrKit;
+  asset_review?: {
+    notes: { asset: string; approved: boolean; note: string }[];
+    revise_platforms: string[];
+    rationale: string;
+  };
+  tracking?: { rows: number; campaign_name: string };
+  compliance?: Compliance;
+  learnings?: Learnings;
+  report?: { md: string; html: string; pdf: string | null; charts: string[] };
   media_plan?: {
-    lines: {
-      platform: string;
-      placement: string;
-      budget_share: number;
-      bucket: string;
-      reason: string;
-    }[];
+    lines: MediaLine[];
     flighting: string;
     rationale: string;
   };
-  simulation?: SimSummary;
+  simulation?: SimSummary & { sensitivity?: SensitivityRow[] };
   analysis?: {
     headline: string;
     what_works: string[];
@@ -250,4 +268,136 @@ export interface Artifacts {
     next_steps: string[];
     rationale: string;
   };
+  compliance_ticks?: ComplianceTicks;
+  asset_status?: AssetStatus;
 }
+
+export interface MediaLine {
+  platform: string;
+  placement: string;
+  budget_share: number;
+  bucket: string;
+  reason: string;
+  targeting?: string;
+  frequency_cap_per_week?: number;
+  objective?: string;
+}
+
+export interface CriticNote {
+  concept_index: number;
+  strengths: string[] | string;
+  concerns: string[] | string;
+  score: number;
+}
+
+export interface StrategyReview {
+  scores: { criterion: string; score: number; fix: string }[];
+  verdict: 'pass' | 'revise';
+  summary: string;
+  rationale: string;
+}
+
+export interface LandingEmail {
+  landing_headline: string;
+  landing_subhead: string;
+  landing_bullets: string[];
+  landing_cta: string;
+  email_subject: string;
+  email_preview: string;
+  email_body: string;
+  rationale: string;
+}
+
+export interface SocialPost {
+  day: number;
+  platform: string;
+  format: string;
+  idea: string;
+  caption: string;
+}
+
+export interface StoryboardScene {
+  voiceover: string;
+  on_screen_text: string;
+  visual: string;
+  duration_s: number;
+  transition: string;
+}
+
+export interface Storyboard {
+  platform: string;
+  title: string;
+  visual_system: string;
+  scenes: StoryboardScene[];
+  end_card: string;
+  image_prompts: string[];
+  rationale: string;
+}
+
+export interface Partner {
+  name: string;
+  kind: string;
+  tier: string;
+  audience: string;
+  fit_reason: string;
+  fee_range: string;
+  vetting: string[];
+  outreach_draft: string;
+  verified: boolean;
+  source_url: string;
+  draft_only: boolean;
+}
+
+export interface PrKit {
+  story_angle: string;
+  headline: string;
+  press_release: string;
+  media_targets: string[];
+  talking_points: string[];
+  rationale: string;
+}
+
+export type CheckStatus = 'pass' | 'warn' | 'block';
+
+export interface ComplianceCheck {
+  id: string;
+  check: string;
+  status: CheckStatus;
+  detail: string;
+  fix: string;
+  where: string;
+  platform: string | null;
+  needs_human: boolean;
+}
+
+export interface ReviewFlag {
+  where: string;
+  issue: string;
+  severity: 'block' | 'warn';
+  fix: string;
+}
+
+export interface Compliance {
+  checks: ComplianceCheck[];
+  review?: { flags: ReviewFlag[]; brand_voice_ok: boolean; summary: string; rationale: string };
+}
+
+export type ComplianceTicks = Record<string, { ticked: boolean; at?: number; note?: string }>;
+export type AssetStatus = Record<string, 'approved' | 'rejected'>;
+
+export interface Learnings {
+  applied: unknown[];
+  rejected: unknown[];
+  hypotheses: { statement: string; source: string; status: string }[];
+}
+
+export interface SensitivityRow {
+  driver: string;
+  label: string;
+  low: number;
+  high: number;
+  base: number;
+  swing: number;
+}
+
+export type JobStatus = { status: 'queued' | 'running' | 'done' | 'error'; error: string | null };

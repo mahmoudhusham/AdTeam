@@ -170,13 +170,20 @@ def write_strategy(d: Path, s: Strategy) -> None:
 """)
 
 
-def write_concepts(d: Path, c: Concepts) -> None:
+def write_concepts(d: Path, c: Concepts, critic_notes: list[dict] | None = None) -> None:
+    notes = {n["concept_index"]: n for n in (critic_notes or [])}
     blocks = []
     for i, k in enumerate(c.concepts):
         mark = " ✅ chosen" if i == c.chosen_index else ""
+        crit = ""
+        if i in notes:
+            n = notes[i]
+            crit = (f"\n- **Critic ({n['score']}/5):** strengths: {n['strengths']} "
+                    f"Concerns: {n['concerns']}")
         blocks.append(
             f"## {i + 1}. {k.title}{mark}\n\n{k.idea}\n\n- **Key visual:** {k.key_visual}\n"
             f"- **Sample headline:** {k.sample_headline}\n- **Tone:** {k.tone}\n- **Why it works:** {k.why_it_works}"
+            + crit
         )
     _w(d / "concepts.md", "# Creative concepts\n\n" + "\n\n".join(blocks)
        + f"\n\n## Why this one\n{c.choice_reason}\n\n## Rationale\n{c.rationale}\n")
@@ -251,4 +258,125 @@ def write_analysis(d: Path, a: Analysis) -> None:
 
 ## Rationale
 {a.rationale}
+""")
+
+
+# --- P3 deliverables -----------------------------------------------------------------
+
+
+def _csv(path: Path, rows: list[dict], fields: list[str] | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fields = fields or (list(rows[0].keys()) if rows else ["empty"])
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def write_social_calendar(d: Path, sc, product: Product) -> None:
+    from datetime import date, timedelta
+
+    try:
+        start = date.fromisoformat(product.flight.start)
+    except ValueError:
+        start = None
+    rows = [{"day": p.day, "date": (start + timedelta(days=p.day - 1)).isoformat() if start else "",
+             "platform": p.platform, "format": p.format, "idea": p.idea, "caption": p.caption}
+            for p in sorted(sc.posts, key=lambda p: p.day)]
+    _csv(d / "social_calendar.csv", rows, ["day", "date", "platform", "format", "idea", "caption"])
+
+
+def write_storyboard(d: Path, sb) -> None:
+    write_json(d / "creative" / "storyboards" / f"{sb.platform}.json", sb.model_dump())
+    write_json(d / "creative" / "images" / "image_prompts.json",
+               {"note": "Prompts for still images. Generated images are an optional cloud add-on "
+                        "(off by default). Never depict a real, identifiable person.",
+                "visual_system": sb.visual_system, "prompts": sb.image_prompts})
+
+
+def write_partners(d: Path, partners: list[dict]) -> None:
+    fields = ["name", "kind", "tier", "audience", "fit_reason", "fee_range", "verified", "source_url",
+              "vetting"]
+    rows = [{**p, "vetting": " | ".join(p.get("vetting", []))} for p in partners]
+    _csv(d / "partners.csv", rows, fields)
+    out = d / "outreach"
+    out.mkdir(parents=True, exist_ok=True)
+    for i, p in enumerate(partners, 1):
+        _w(out / f"{i:02d}-{slugify(p['name'])[:40]}.md",
+           f"# Outreach draft: {p['name']}\n\n> DRAFT ONLY. AdTeam never sends messages. Check every "
+           f"fact and use official business or management contacts only.\n\n{p['outreach_draft']}\n")
+
+
+def write_pr_kit(d: Path, kit) -> None:
+    _w(d / "pr_kit.md", f"""# PR kit
+
+**Story angle:** {kit.story_angle}
+
+## {kit.headline}
+
+{kit.press_release}
+
+## Media targets
+{_bullets(kit.media_targets)}
+
+## Talking points
+{_bullets(kit.talking_points)}
+
+## Rationale
+{kit.rationale}
+""")
+
+
+def write_tracking(d: Path, plan: dict) -> None:
+    _csv(d / "tracking_plan.csv", plan["rows"],
+         ["platform", "campaign", "ad_set", "ad", "utm_source", "utm_medium", "utm_campaign",
+          "utm_content", "url"])
+    _csv(d / "results_import_template.csv", [], plan["results_columns"])
+
+
+STATUS_ICON = {"pass": "✅ Pass", "warn": "⚠️ Check", "block": "⛔ Blocked"}
+
+
+def write_compliance(d: Path, report: dict, product: Product) -> None:
+    rows = "\n".join(
+        f"| {STATUS_ICON.get(c['status'], c['status'])} | {c['check']} | {c['detail']} | {c['fix']} |"
+        for c in report["checks"]
+    )
+    rv = report["review"]
+    flags = "\n".join(f"- **{f['severity'].upper()}** {f['where']}: {f['issue']} Fix: {f['fix']}"
+                      for f in rv.get("flags", [])) or "- No further issues."
+    _w(d / "compliance_report.md", f"""# Compliance report
+
+Automatic checks run first and cannot be overruled. Anything not marked Pass needs a human
+tick in AdTeam before the campaign can be exported.
+
+| Result | Check | Detail | Fix |
+|---|---|---|---|
+{rows}
+
+## Compliance agent review
+{rv.get('summary', '')}
+
+Brand voice OK: {'yes' if rv.get('brand_voice_ok') else 'no'}
+
+{flags}
+
+## Rationale
+{rv.get('rationale', '')}
+""")
+
+
+def write_learnings_applied(d: Path, applied: list[str], rejected: list[str], hyps: list[str]) -> None:
+    _w(d / "learnings_applied.md", f"""# Learnings
+
+## Applied from earlier campaigns
+{_bullets(applied) if applied else '- None yet. Lessons build up as you run campaigns and import real results.'}
+
+## Considered and rejected
+{_bullets(rejected) if rejected else '- None.'}
+
+## New hypotheses from this campaign (to test; not validated)
+Simulated results never count as proof. These stay hypotheses until real results are imported.
+
+{_bullets(hyps)}
 """)

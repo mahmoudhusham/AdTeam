@@ -10,7 +10,8 @@ const variants: Record<Variant, string> = {
     'bg-accent text-accent-text hover:bg-accent-hover shadow-card disabled:bg-border-strong disabled:text-muted',
   secondary:
     'bg-surface text-text border border-border-strong hover:bg-surface-2 disabled:text-muted disabled:opacity-60 disabled:hover:bg-surface',
-  ghost: 'text-text hover:bg-surface-2 disabled:text-muted disabled:opacity-60 disabled:hover:bg-surface',
+  ghost:
+    'text-text hover:bg-surface-2 disabled:text-muted disabled:opacity-60 disabled:hover:bg-surface',
   danger: 'bg-danger text-white hover:opacity-90 disabled:opacity-50',
   link: 'text-accent-ink underline-offset-4 hover:underline px-0 h-auto',
 };

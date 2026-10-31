@@ -105,23 +105,75 @@ def test_full_journey(page: Page, app_url: str):
     shot(page, "14_workspace_overview")
 
     page.get_by_test_id("tab-ads").click()
-    first_edit = page.locator("[data-testid^='edit-']").first
-    expect(first_edit).to_be_visible(timeout=T)
-    tid = first_edit.get_attribute("data-testid") or ""
+    first_ad = page.locator("figure[data-testid^='ad-']").first
+    expect(first_ad).to_be_visible(timeout=T)
+    tid = first_ad.get_attribute("data-testid") or ""
     plat, idx = tid.split("-")[1], tid.split("-")[-1]
     shot(page, "15_workspace_ads")
-    first_edit.click()
+    page.get_by_test_id(f"edit-{plat}-{idx}").click()
     ad = page.get_by_test_id(f"ad-{plat}-{idx}")
     ad.locator("input, textarea").nth(1).fill("The ten-second upgrade")
     page.get_by_test_id(f"save-{plat}-{idx}").click()
     expect(ad).to_contain_text("The ten-second upgrade", timeout=T)
     page.get_by_test_id(f"undo-{plat}").click()
     expect(ad).not_to_contain_text("The ten-second upgrade", timeout=T)
+    # approve, and ask for another version (runs in the background worker)
+    page.get_by_test_id(f"approve-{plat}-{idx}").click()
+    expect(page.get_by_test_id(f"approve-{plat}-{idx}")).to_have_attribute("aria-pressed", "true", timeout=T)
+    before = page.locator(f"figure[data-testid^='ad-{plat}-']").count()
+    page.get_by_test_id(f"another-version-{plat}").click()
+    expect(page.locator(f"figure[data-testid^='ad-{plat}-']")).to_have_count(before + 1, timeout=60_000)
+    expect(page.get_by_test_id("storyboard")).to_be_visible()
+    expect(page.get_by_test_id("landing-email")).to_be_visible()
 
-    # every other tab opens and shows a friendly state
-    for tab in ("plan", "partners", "pr", "results", "compliance", "learnings", "export"):
-        page.get_by_test_id(f"tab-{tab}").click()
-        expect(page.locator("main")).not_to_contain_text("Traceback")
+    page.get_by_test_id("tab-plan").click()
+    expect(page.get_by_test_id("media-timeline")).to_be_visible(timeout=T)
+    expect(page.get_by_test_id("social-calendar")).to_be_visible()
+    shot(page, "17_workspace_plan")
+
+    page.get_by_test_id("tab-partners").click()
+    expect(page.get_by_test_id("partner-0")).to_be_visible(timeout=T)
+    expect(page.locator("main")).to_contain_text(re.compile("never sends", re.I))
+    shot(page, "18_workspace_partners")
+
+    page.get_by_test_id("tab-pr").click()
+    expect(page.get_by_test_id("pr-release")).to_be_visible(timeout=T)
+    shot(page, "19_workspace_pr")
+
+    page.get_by_test_id("tab-results").click()
+    expect(page.get_by_test_id("fan-chart")).to_be_visible(timeout=T)
+    expect(page.get_by_test_id("sim-badge").first).to_be_visible()
+    shot(page, "20_workspace_results")
+
+    page.get_by_test_id("tab-learnings").click()
+    expect(page.get_by_test_id("learnings-hypotheses")).to_be_visible(timeout=T)
+
+    # export is blocked until every flagged compliance item is ticked
+    page.get_by_test_id("tab-compliance").click()
+    expect(page.locator("[data-testid^='compliance-item-']").first).to_be_visible(timeout=T)
+    shot(page, "21_workspace_compliance")
+    ticks = page.locator("[data-testid^='tick-']")
+    n_ticks = ticks.count()
+    if n_ticks:
+        page.get_by_test_id("tab-export").click()
+        expect(page.get_by_test_id("export-blocked")).to_be_visible(timeout=T)
+        page.get_by_test_id("tab-compliance").click()
+        for i in range(n_ticks):  # the box updates once the server has saved the tick
+            ticks.nth(i).click()
+            expect(ticks.nth(i)).to_be_checked(timeout=T)
+
+    page.get_by_test_id("tab-export").click()
+    expect(page.get_by_test_id("export-zip")).to_be_enabled(timeout=T)
+    shot(page, "22_workspace_export")
+    with page.expect_download(timeout=60_000) as dl:
+        page.get_by_test_id("export-zip").click()
+    assert dl.value.suggested_filename.endswith(".zip")
+    from adteam.report.build import find_browser
+
+    if find_browser():
+        with page.expect_download(timeout=90_000) as dl:
+            page.get_by_test_id("export-pdf").click()
+        assert dl.value.suggested_filename.endswith(".pdf")
 
     page.get_by_role("link", name=re.compile("home", re.I)).first.click()
     expect(page.locator("[data-testid^='campaign-card-']").first).to_be_visible(timeout=T)
@@ -152,7 +204,11 @@ def test_screenshots_all_sizes(browser, app_url: str, w: int, h: int, scheme: st
         ("wizard", f"/new/{draft['id']}"),
         ("overview", f"/campaign/{demo['id']}/overview"),
         ("ads", f"/campaign/{demo['id']}/ads"),
-        ("plan_placeholder", f"/campaign/{demo['id']}/plan"),
+        ("plan", f"/campaign/{demo['id']}/plan"),
+        ("partners", f"/campaign/{demo['id']}/partners"),
+        ("results", f"/campaign/{demo['id']}/results"),
+        ("compliance", f"/campaign/{demo['id']}/compliance"),
+        ("export", f"/campaign/{demo['id']}/export"),
     ]
     for name, path in screens:
         page.goto(f"{app_url}{path}")

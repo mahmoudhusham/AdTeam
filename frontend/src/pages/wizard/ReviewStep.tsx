@@ -17,7 +17,9 @@ import type { Mode } from './WizardPage';
 /** "en" -> "English"; unknown codes are shown as typed. */
 function languageName(code: string): string {
   try {
-    return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) ?? code;
+    return (
+      new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) ?? code
+    );
   } catch {
     return code;
   }
@@ -27,9 +29,11 @@ function languageName(code: string): string {
 function friendlyDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return iso;
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(
-    new Date(y, m - 1, d),
-  );
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date(y, m - 1, d));
 }
 
 export function ReviewStep({
@@ -101,7 +105,10 @@ export function ReviewStep({
               step="audience"
               onGo={onGo}
             />
-            <Row label={t('wizard.audience.languages')} value={list(p.languages.map(languageName))} />
+            <Row
+              label={t('wizard.audience.languages')}
+              value={list(p.languages.map(languageName))}
+            />
             <Row
               label={t('wizard.review.goal')}
               value={t(`wizard.goal.goals.${p.objective}.title`)}

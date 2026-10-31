@@ -64,7 +64,8 @@ export function OverviewTab({ campaign, arts }: { campaign: CampaignDetail; arts
   const lines = arts.media_plan?.lines ?? [];
   const tiles = sim ? KPIS.filter((k) => sim.total?.[k.metric]) : [];
   const spendLikely = sim?.total?.spend?.p50 ?? 0;
-  const underSpent = !!sim && product.budget.amount > 0 && spendLikely < 0.95 * product.budget.amount;
+  const underSpent =
+    !!sim && product.budget.amount > 0 && spendLikely < 0.95 * product.budget.amount;
 
   if (!arts.analysis && !sim && !arts.strategy)
     return <EmptyState title={t('overview.noResults')} />;

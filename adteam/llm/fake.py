@@ -247,7 +247,171 @@ def _analysis(c: _C) -> dict:
     }
 
 
+def _critique(c: _C) -> dict:
+    # The first review asks for a revision so the loop is exercised; later reviews pass.
+    first = int(c.get("round", 0) or 0) == 0
+    s = 2 if first else 4
+    return {
+        "scores": [
+            {"criterion": "insight_truth", "score": 4, "fix": ""},
+            {"criterion": "distinctiveness", "score": s, "fix": "Name the moment of switching more precisely." if first else ""},
+            {"criterion": "scroll_stopping", "score": s, "fix": "Lead with the visual contrast, not the claim." if first else ""},
+            {"criterion": "brand_fit", "score": 4, "fix": ""},
+            {"criterion": "feasibility", "score": 5, "fix": ""},
+        ],
+        "verdict": "revise" if first else "pass",
+        "summary": "Sharp insight; make the idea more visual." if first else "Strong and specific. Ready for concepts.",
+        "rationale": "Scored against the five-point rubric; anything under 4 gets a concrete fix.",
+    }
+
+
+def _concept_critique(c: _C) -> dict:
+    n = int(c.get("n_concepts", 2) or 2)
+    notes = [
+        {"concept_index": 0, "strengths": "Proves the benefit on screen in seconds.",
+         "concerns": "Needs a real product shot to land.", "score": 4},
+        {"concept_index": 1, "strengths": "Warm and flexible across formats.",
+         "concerns": "Could feel generic without a distinct visual device.", "score": 3},
+        {"concept_index": 2, "strengths": "Tackles price head on.",
+         "concerns": "Risky if the savings claim can't be sourced.", "score": 3},
+    ]
+    return {"notes": notes[: max(1, min(n, 3))],
+            "rationale": "Judged on distinctiveness, scroll-stopping power and feasibility."}
+
+
+def _landing_email(c: _C) -> dict:
+    return {
+        "landing_headline": c.one,
+        "landing_subhead": f"See why switching to {c.name} takes less effort than you think.",
+        "landing_bullets": ["Set up in minutes", "Clear value from day one", *c.must_say][:4],
+        "landing_cta": "Start free trial" if c.b2b else "Shop now",
+        "email_subject": f"Meet {c.name}",
+        "email_preview": "The easy upgrade you've been putting off.",
+        "email_body": f"Hi there,\n\n{c.one}. It takes less effort than what you do today.\n\nTake a look: [link]\n\nThe {c.name} team",
+        "rationale": "Landing and email repeat the ease-first message so the click pays off.",
+    }
+
+
+def _social_calendar(c: _C) -> dict:
+    plats = ["linkedin", "linkedin", "meta"] if c.b2b else ["tiktok", "meta", "tiktok"]
+    ideas = ["Before/after demo", "Behind the scenes", "Customer question answered"]
+    return {
+        "posts": [
+            {"day": 1 + 3 * i, "platform": plats[i % 3], "format": "short video" if plats[i % 3] == "tiktok" else "image post",
+             "idea": ideas[i % 3], "caption": f"{ideas[i % 3]}: {c.one}."}
+            for i in range(6)
+        ],
+        "rationale": "Two posts a week keeps the brand visible without needing a big content team.",
+    }
+
+
+def _storyboard(c: _C) -> dict:
+    plat = c.get("platform", "tiktok")
+    return {
+        "platform": plat,
+        "title": f"{c.name}: the easy upgrade (15s)",
+        "visual_system": "Clean daylight kitchen or office, brand colour accents, bold sans-serif captions.",
+        "scenes": [
+            {"voiceover": "Still doing it the hard way?", "on_screen_text": "Still doing it the hard way?",
+             "visual": "A generic person sighs at a messy routine (no real or famous person).", "duration_s": 3, "transition": "cut"},
+            {"voiceover": f"Meet {c.name}.", "on_screen_text": c.name,
+             "visual": "Close-up of the product in use, hands only.", "duration_s": 4, "transition": "zoom"},
+            {"voiceover": "Less hassle, every day.", "on_screen_text": "Less hassle, every day",
+             "visual": "Split screen: old routine left, new routine right, timer in the corner.", "duration_s": 5, "transition": "slide"},
+        ],
+        "end_card": f"{c.name} - {'Start free trial' if c.b2b else 'Shop now'}",
+        "image_prompts": [f"Product photo of {c.name} on a clean counter, soft daylight, no people"],
+        "rationale": "Three fast scenes: problem, product, payoff; captions carry it with sound off.",
+    }
+
+
+def _edl(c: _C) -> dict:
+    return {
+        "music_cue": "Light upbeat acoustic, ducked under the voiceover",
+        "decisions": [
+            {"scene_index": 0, "pace": "fast", "transition": "cut", "note": "Hook lands in the first second."},
+            {"scene_index": 1, "pace": "medium", "transition": "zoom", "note": "Slow push-in on the product."},
+            {"scene_index": 2, "pace": "fast", "transition": "slide", "note": "Snappy reveal, then end card."},
+        ],
+        "rationale": "Fast open, breathing room for the product, quick payoff.",
+    }
+
+
+def _tracking_spec(c: _C) -> dict:
+    slug = "".join(ch if ch.isalnum() else "-" for ch in c.name.lower()).strip("-")
+    return {
+        "campaign_name": f"{slug}-{c.obj}",
+        "utm_source_by_platform": {"meta": "facebook", "tiktok": "tiktok", "youtube": "youtube",
+                                   "linkedin": "linkedin", "google_search": "google"},
+        "utm_medium": "paid_social",
+        "naming_rule": "<campaign>_<platform>_<bucket>_<concept>_v<variant>",
+        "rationale": "One naming rule so results can be matched back to each ad.",
+    }
+
+
+def _partners(c: _C) -> dict:
+    topic = "operations and small-business" if c.b2b else "home and lifestyle"
+    disclosure = "This would be a paid partnership and must be disclosed (#ad / Paid partnership)."
+    return {
+        "partners": [
+            {"name": f"Micro-tier {topic} creator, 10K-50K followers, {c.country} (archetype)", "kind": "creator", "tier": "micro",
+             "audience": f"Engaged {topic} followers in {c.country}", "fit_reason": "Shows real routines; demos feel natural.",
+             "fee_range": "300-1,000 USD per post (estimate)", "vetting": ["Check fake-follower share", "Review last 20 posts for brand safety", "Confirm audience country split"],
+             "outreach_draft": f"Hi! We make {c.name}. We think your audience would like it and would love to send you one, no strings attached. If you'd like to do a paid post later, we can talk terms. {disclosure}"},
+            {"name": f"Mid-tier {topic} creator, 100K-500K followers (archetype)", "kind": "creator", "tier": "mid",
+             "audience": f"Broad {topic} audience", "fit_reason": "Reach for the launch week.",
+             "fee_range": "2,000-6,000 USD per post (estimate)", "vetting": ["Check fake-follower share (often higher in this tier)", "Ask for audience screenshots"],
+             "outreach_draft": f"Hello, we're launching {c.name} and would like to discuss a paid partnership. {disclosure}"},
+        ],
+        "rationale": "Archetypes, not names: no verified creator data is available offline. Check every fact before outreach.",
+    }
+
+
+def _pr_kit(c: _C) -> dict:
+    return {
+        "story_angle": f"Why {c.cat} buyers are switching to simpler tools.",
+        "headline": f"{c.name} launches: {c.one}",
+        "press_release": (f"{c.name} today announced its launch in {c.country}. {c.one}. "
+                          f"The product is designed for people who want results without extra effort. "
+                          f"[NEEDS SOURCE: customer or founder quote, with permission]. "
+                          f"{c.name} is available now. Media contact: [press email]."),
+        "media_targets": ["Trade press in the category", "Local business news", "Lifestyle newsletters"],
+        "talking_points": ["What problem it solves", "Who it is for", "What makes it different"],
+        "rationale": "A modest, factual launch angle; quotes are left for the client to supply.",
+    }
+
+
+def _asset_review(c: _C) -> dict:
+    plats = c.get("platforms") or ["meta"]
+    return {
+        "notes": [{"asset": f"{p} copy", "approved": True, "note": "On brief and on brand."} for p in plats]
+        + [{"asset": "storyboard", "approved": True, "note": "Clear three-beat story."}],
+        "revise_platforms": [],
+        "rationale": "Everything matches the chosen concept; no rewrites needed.",
+    }
+
+
+def _compliance_review(c: _C) -> dict:
+    return {
+        "flags": [],
+        "brand_voice_ok": True,
+        "summary": "No issues beyond the automatic checks.",
+        "rationale": "Reviewed claims, tone and disclosures against the rules.",
+    }
+
+
 BUILDERS: dict[str, Any] = {
+    "Critique": _critique,
+    "ConceptCritique": _concept_critique,
+    "LandingEmail": _landing_email,
+    "SocialCalendar": _social_calendar,
+    "Storyboard": _storyboard,
+    "EditDecisionList": _edl,
+    "TrackingSpec": _tracking_spec,
+    "Partners": _partners,
+    "PRKit": _pr_kit,
+    "AssetReview": _asset_review,
+    "ComplianceReview": _compliance_review,
     "Brief": _brief,
     "Research": _research,
     "Messaging": _messaging,

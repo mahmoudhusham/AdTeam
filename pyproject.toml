@@ -23,6 +23,7 @@ dependencies = [
     "uvicorn>=0.54",
     "sse-starlette>=3.6",
     "psutil>=7",
+    "matplotlib>=3.11",
 ]
 
 [project.optional-dependencies]

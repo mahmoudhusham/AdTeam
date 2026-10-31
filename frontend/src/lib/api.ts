@@ -1,6 +1,9 @@
 // API client. The per-launch token arrives once in the URL (?token=...), is kept in
 // sessionStorage, and is removed from the address bar.
 import type {
+  AssetStatus,
+  ComplianceTicks,
+  JobStatus,
   Artifacts,
   Campaign,
   CampaignDetail,
@@ -102,7 +105,68 @@ export const api = {
   demo: () => req<Campaign>('POST', '/api/demo'),
   saveSettings: (body: Partial<{ preset: string; max_spend_usd: number }>) =>
     req<Settings>('PUT', '/api/settings', body),
+  tick: (id: string, itemId: string, body: { ticked: boolean; note?: string }) =>
+    req<{ compliance_ticks: ComplianceTicks; pending: number }>(
+      'PUT',
+      `/api/campaigns/${id}/compliance/${encodeURIComponent(itemId)}`,
+      body,
+    ),
+  assetStatus: (
+    id: string,
+    platform: string,
+    index: number,
+    status: 'approved' | 'rejected' | null,
+  ) =>
+    req<{ asset_status: AssetStatus }>(
+      'PUT',
+      `/api/campaigns/${id}/assets/${encodeURIComponent(platform)}/${index}`,
+      { status },
+    ),
+  editText: (id: string, body: { key: string; value?: string; undo?: boolean }) =>
+    req<{ value: string; can_undo: boolean }>('PUT', `/api/campaigns/${id}/text`, body),
+  anotherVersion: (id: string, platform: string) =>
+    req<{ job_id: string }>(
+      'POST',
+      `/api/campaigns/${id}/variants/${encodeURIComponent(platform)}`,
+    ),
+  job: (id: string, jobId: string) => req<JobStatus>('GET', `/api/campaigns/${id}/jobs/${jobId}`),
 };
+
+/** Fetch a file with the auth header and hand it to the browser as a download. */
+export async function download(path: string, fallbackName: string): Promise<void> {
+  let res: Response;
+  try {
+    res = await fetch(path, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    throw new ApiError(0, plainT('errors.unreachable'));
+  }
+  if (!res.ok) {
+    let msg = plainT('errors.generic');
+    try {
+      const j = await res.json();
+      if (typeof (j.detail ?? j.error) === 'string') msg = j.detail ?? j.error;
+    } catch {
+      /* not json */
+    }
+    throw new ApiError(res.status, msg);
+  }
+  const cd = res.headers.get('content-disposition') ?? '';
+  const m = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cd);
+  const name = m ? decodeURIComponent(m[1]) : fallbackName;
+  saveBlob(await res.blob(), name);
+}
+
+/** Offer a blob as a file download via a temporary link. */
+export function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
 
 export function eventSource(path: string): EventSource {
   const sep = path.includes('?') ? '&' : '?';

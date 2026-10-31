@@ -107,6 +107,21 @@ Other fixed assumptions:
 ## Why the team made these choices
 {rationales}
 
+## Everything the team made
+| Role | Deliverable |
+|---|---|
+| Account Director | brief.md |
+| Researcher / Product marketing | research.md, segments.json, messaging.md |
+| Strategist (+ Critic) | strategy.md, reviews/strategy_critique.json |
+| Creative Director (+ Critic) | concepts.md, reviews/concept_critique.json, reviews/asset_review.json |
+| Copywriter / Social media | creative/copy/*.json, social_calendar.csv |
+| Art Director / Video producer | creative/storyboards/*.json, creative/images/image_prompts.json, creative/video/render_plan.json |
+| Media Planner | media_plan.csv, media_plan.md |
+| Partnerships / PR | partners.csv, outreach/*.md (drafts, never sent), pr_kit.md |
+| Marketing ops | tracking_plan.csv, results_import_template.csv |
+| Compliance | compliance_report.md |
+| Analyst / Retrospective | analysis.md, learnings_applied.md, simulation/results.json, simulation/*.png |
+
 ---
 *All results above are SIMULATED from public benchmark ranges ({(sim.get('meta') or {}).get('draws', 0):,} simulated launches). They are not a forecast. Import real results after launch to see how close the simulation was.*
 """

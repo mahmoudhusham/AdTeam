@@ -133,11 +133,11 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     @app.get("/api/team")
     def team(preset: str | None = None):
         from adteam.agents.factory import load_team
-        from adteam.graph import PIPELINE
+        from adteam.graph import pipeline_roles
 
         out = load_team(s().team_file, preset=preset).to_dict()
         # Agents whose roles aren't in the current process yet (later phases) are inactive.
-        active_roles = {st.role for st in PIPELINE if st.role}
+        active_roles = pipeline_roles()
         for a in out["agents"]:
             a["active"] = any(r in active_roles for r in a["roles"])
         return out
@@ -357,7 +357,9 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
             c = _get(ss, cid)
         if not c.folder:
             return {}
-        return load_artifacts(Path(c.folder))
+        from adteam.api.workspace import workspace_extras
+
+        return {**load_artifacts(Path(c.folder)), **workspace_extras(Path(c.folder))}
 
     @app.put("/api/campaigns/{cid}/copy/{platform}")
     def edit_copy(cid: str, platform: str, body: dict = Body(...)):
@@ -440,6 +442,10 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     async def plain_errors(request: Request, exc: Exception):
         log.exception("unhandled error")
         return JSONResponse({"error": "Something went wrong. Please try again."}, status_code=500)
+
+    from adteam.api.workspace import router as workspace_router
+
+    app.include_router(workspace_router)
 
     # --- static frontend -----------------------------------------------------
 

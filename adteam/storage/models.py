@@ -39,7 +39,8 @@ class Campaign(SQLModel, table=True):
 class Job(SQLModel, table=True):
     id: str = Field(default_factory=_id, primary_key=True)
     campaign_id: str = Field(index=True)
-    kind: str = "run"
+    kind: str = "run"  # run | variant
+    payload_json: str = "{}"  # extra input for small jobs (e.g. which platform needs a new version)
     status: str = "queued"  # queued | running | needs_you | done | error | cancelled
     thread_id: str = ""
     resume_json: str | None = None  # answer to the open decision, set by the API
@@ -95,8 +96,25 @@ def get_engine(db_path: Path):
             cur.close()
 
         SQLModel.metadata.create_all(eng)
+        _add_missing_columns(eng)
         _engines[key] = eng
     return _engines[key]
+
+
+def _add_missing_columns(eng) -> None:
+    """Tiny forward-only migration: add columns that newer versions defined (SQLite ALTER)."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(eng)
+    with eng.begin() as conn:
+        for table in SQLModel.metadata.sorted_tables:
+            have = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have:
+                    ddl = col.type.compile(dialect=eng.dialect)
+                    default = col.default.arg if col.default is not None and not callable(col.default.arg) else None
+                    dflt = f" DEFAULT {default!r}" if isinstance(default, str | int | float) else ""
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}{dflt}'))
 
 
 def session(db_path: Path) -> Session:

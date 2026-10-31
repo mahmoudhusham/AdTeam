@@ -2,16 +2,20 @@ import * as Tabs from '@radix-ui/react-tabs';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { IconClock } from '../../components/icons';
-import { EmptyState, ErrorMessage, Skeleton } from '../../components/ui/misc';
+import { ErrorMessage, Skeleton } from '../../components/ui/misc';
 import { api } from '../../lib/api';
 import { errorText, keys } from '../../lib/queries';
 import type { CampaignDetail } from '../../lib/types';
 import { AdsTab } from './AdsTab';
+import { ComplianceTab } from './ComplianceTab';
+import { ExportTab } from './ExportTab';
+import { LearningsTab } from './LearningsTab';
 import { OverviewTab } from './OverviewTab';
+import { PartnersTab } from './PartnersTab';
+import { PlanTab } from './PlanTab';
+import { PrTab } from './PrTab';
+import { ResultsTab } from './ResultsTab';
 import { WORKSPACE_TABS, type WorkspaceTab } from './tabs';
-
-type LaterTab = Exclude<WorkspaceTab, 'overview' | 'ads'>;
 
 export function Workspace({ campaign, tab }: { campaign: CampaignDetail; tab: WorkspaceTab }) {
   const { t } = useTranslation();
@@ -75,17 +79,27 @@ export function Workspace({ campaign, tab }: { campaign: CampaignDetail; tab: Wo
               <Tabs.Content value="ads" className="outline-none">
                 <AdsTab campaign={campaign} arts={arts.data} />
               </Tabs.Content>
-              {WORKSPACE_TABS.filter((k): k is LaterTab => k !== 'overview' && k !== 'ads').map(
-                (k) => (
-                  <Tabs.Content key={k} value={k} className="outline-none">
-                    <EmptyState
-                      icon={<IconClock className="size-8" />}
-                      title={t('later.title')}
-                      body={t(`later.${k}`)}
-                    />
-                  </Tabs.Content>
-                ),
-              )}
+              <Tabs.Content value="plan" className="outline-none">
+                <PlanTab campaign={campaign} arts={arts.data} />
+              </Tabs.Content>
+              <Tabs.Content value="partners" className="outline-none">
+                <PartnersTab campaign={campaign} arts={arts.data} />
+              </Tabs.Content>
+              <Tabs.Content value="pr" className="outline-none">
+                <PrTab campaign={campaign} arts={arts.data} />
+              </Tabs.Content>
+              <Tabs.Content value="results" className="outline-none">
+                <ResultsTab campaign={campaign} arts={arts.data} />
+              </Tabs.Content>
+              <Tabs.Content value="compliance" className="outline-none">
+                <ComplianceTab campaign={campaign} arts={arts.data} />
+              </Tabs.Content>
+              <Tabs.Content value="learnings" className="outline-none">
+                <LearningsTab arts={arts.data} />
+              </Tabs.Content>
+              <Tabs.Content value="export" className="outline-none">
+                <ExportTab campaign={campaign} arts={arts.data} />
+              </Tabs.Content>
             </>
           )}
         </div>

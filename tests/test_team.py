@@ -31,8 +31,8 @@ def test_system_prompt_combines_playbooks():
 @pytest.mark.parametrize("preset", ["lean11", "full17"])
 def test_graph_builds_from_team(preset, glowbrew, make_ctx):
     ctx = make_ctx(glowbrew, team=preset)
-    nodes = plan_nodes(ctx)
-    names = [n.name for n in nodes]
+    blocks, loops = plan_nodes(ctx)
+    names = [n.name for blk in blocks for chain in blk for n in chain] + [n.name for n in loops]
     if preset == "lean11":
         assert "planner" in names and "researcher" not in names  # roles merged into one agent
     else:

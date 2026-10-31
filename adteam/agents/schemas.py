@@ -192,7 +192,171 @@ class Analysis(_Out):
     )
 
 
+# --- Critic -------------------------------------------------------------------
+
+
+class RubricScore(BaseModel):
+    criterion: Literal["insight_truth", "distinctiveness", "scroll_stopping", "brand_fit", "feasibility"]
+    score: int = Field(ge=1, le=5)
+    fix: str = Field(default="", description="A specific fix when the score is below 4.")
+
+
+class Critique(_Out):
+    """The Critic's review of the strategy."""
+
+    scores: list[RubricScore] = Field(min_length=3, max_length=5)
+    verdict: Literal["pass", "revise"]
+    summary: str
+
+    def passes(self) -> bool:
+        s = [x.score for x in self.scores]
+        return min(s) >= 3 and sum(s) / len(s) >= 3.5
+
+
+class ConceptNote(BaseModel):
+    concept_index: int = Field(ge=0)
+    strengths: str
+    concerns: str
+    score: int = Field(ge=1, le=5, description="Overall 1-5.")
+
+
+class ConceptCritique(_Out):
+    notes: list[ConceptNote] = Field(min_length=1, max_length=4)
+
+
+# --- Copywriter extras / Social -------------------------------------------------
+
+
+class LandingEmail(_Out):
+    landing_headline: str
+    landing_subhead: str
+    landing_bullets: list[str] = Field(min_length=2, max_length=4)
+    landing_cta: str
+    email_subject: str
+    email_preview: str
+    email_body: str
+
+
+class SocialPost(BaseModel):
+    day: int = Field(ge=1, description="Day of the flight, 1 = first day.")
+    platform: Platform
+    format: str
+    idea: str
+    caption: str
+
+
+class SocialCalendar(_Out):
+    posts: list[SocialPost] = Field(min_length=2, max_length=14)
+
+
+# --- Art Director / Video producer ----------------------------------------------
+
+
+class Scene(BaseModel):
+    voiceover: str = Field(description="What the narrator says in this scene.")
+    on_screen_text: str
+    visual: str = Field(description="What we see. Generic people only, never a real person.")
+    duration_s: float = Field(ge=1, le=10)
+    transition: Literal["cut", "fade", "slide", "zoom"] = "cut"
+
+
+class Storyboard(_Out):
+    platform: Platform
+    title: str
+    visual_system: str = Field(description="Colours, type, photo style in one or two sentences.")
+    scenes: list[Scene] = Field(min_length=3, max_length=8)
+    end_card: str = Field(description="Logo end card text with the CTA.")
+    image_prompts: list[str] = Field(default_factory=list, max_length=4,
+                                     description="Prompts for still images. No real people.")
+
+
+class EditDecision(BaseModel):
+    scene_index: int = Field(ge=0)
+    pace: Literal["slow", "medium", "fast"]
+    transition: Literal["cut", "fade", "slide", "zoom"]
+    note: str
+
+
+class EditDecisionList(_Out):
+    """full17 only: the Video Producer's edit plan for the renderer (P6)."""
+
+    music_cue: str
+    decisions: list[EditDecision] = Field(min_length=1, max_length=8)
+
+
+# --- Marketing ops (full17 LLM variant) ------------------------------------------
+
+
+class TrackingSpec(_Out):
+    campaign_name: str = Field(description="Short lowercase name with dashes, e.g. 'glowbrew-launch-2026'.")
+    utm_source_by_platform: dict[str, str] = Field(default_factory=dict)
+    utm_medium: str = "paid_social"
+    naming_rule: str = Field(description="How ads and ad sets are named.")
+
+
+# --- Partnerships & PR -----------------------------------------------------------
+
+
+class Partner(BaseModel):
+    name: str = Field(description="An archetype like 'Mid-tier home-coffee creator, 100K-500K, US'. "
+                                   "Only a real name if it is verified; otherwise an archetype.")
+    kind: Literal["creator", "celebrity", "brand", "agency", "media"]
+    tier: Literal["nano", "micro", "mid", "macro", "mega", "n/a"]
+    audience: str
+    fit_reason: str
+    fee_range: str = Field(description="e.g. '500-1,500 USD per post (estimate)'.")
+    vetting: list[str] = Field(min_length=2, max_length=5)
+    outreach_draft: str = Field(description="A short outreach message draft. It is never sent.")
+
+
+class Partners(_Out):
+    partners: list[Partner] = Field(min_length=1, max_length=6)
+
+
+class PRKit(_Out):
+    story_angle: str
+    headline: str
+    press_release: str = Field(description="A short press release, 150-250 words.")
+    media_targets: list[str] = Field(min_length=1, max_length=6, description="Types of outlets.")
+    talking_points: list[str] = Field(min_length=2, max_length=5)
+
+
+# --- CD asset review --------------------------------------------------------------
+
+
+class AssetNote(BaseModel):
+    asset: str = Field(description="e.g. 'meta variant 1', 'tiktok storyboard'.")
+    approved: bool
+    note: str
+
+
+class AssetReview(_Out):
+    notes: list[AssetNote] = Field(min_length=1, max_length=12)
+    revise_platforms: list[str] = Field(default_factory=list,
+                                        description="Platforms whose copy must be rewritten.")
+
+
+# --- Compliance (LLM judgement on top of the code checks) --------------------------
+
+
+class ComplianceFlag(BaseModel):
+    where: str
+    issue: str
+    severity: Literal["block", "warn"]
+    fix: str
+
+
+class ComplianceReview(_Out):
+    flags: list[ComplianceFlag] = Field(default_factory=list, max_length=10)
+    brand_voice_ok: bool
+    summary: str
+
+
 SCHEMAS: dict[str, type[BaseModel]] = {
     c.__name__: c
-    for c in (Brief, Research, Messaging, Strategy, Concepts, PlatformCopy, MediaPlan, Analysis)
-}
+    for c in (
+        Brief, Research, Messaging, Strategy, Concepts, PlatformCopy, MediaPlan, Analysis,
+        Critique, ConceptCritique, LandingEmail, SocialCalendar, Storyboard, EditDecisionList,
+        TrackingSpec, Partners, PRKit, AssetReview, ComplianceReview,
+    )
+}  # fmt: skip
