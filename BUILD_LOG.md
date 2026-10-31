@@ -31,6 +31,7 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 | 2026-10-31 | P3: PDF via headless Microsoft Edge `--print-to-pdf` (Chrome/Chromium fallback) | It ships with Windows 10/11, works offline and needs no extra install. WeasyPrint was avoided as §9.2.6 asks. |
 | 2026-10-31 | P3: compliance finding ids are content hashes; checks re-run after every edit, new version and export | A human tick covers exactly what was reviewed, and a banned word typed in later can't reach an export. |
 | 2026-10-31 | P3: the Retrospective role makes no LLM call yet (it writes `learnings_applied.md` and hypotheses from the Analyst's output) | The learnings ledger and retrieval are P5. Until then, in full17 the "Retrospective Lead" acts like a code step. |
+| 2026-10-31 | From P4: lean mode. Spec/UI review subagents run only at the P7 demo stop; few subagents; sampled screenshots; one session per phase | The user asked to cut credit use (approved after P3). Automated tests (pytest, E2E with the no-horizontal-scroll check) still run every phase. This deviates from §15.3's per-phase review. |
 
 ## Phase reports
 
