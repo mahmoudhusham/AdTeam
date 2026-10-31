@@ -14,6 +14,24 @@ import { cn } from '../../lib/utils';
 import type { Issue, WizardStep } from '../../lib/wizard';
 import type { Mode } from './WizardPage';
 
+/** "en" -> "English"; unknown codes are shown as typed. */
+function languageName(code: string): string {
+  try {
+    return new Intl.DisplayNames([navigator.language || 'en'], { type: 'language' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+/** "2026-11-07" -> "7 Nov 2026" in the viewer's locale (date-only, no timezone shift). */
+function friendlyDate(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  if (!y || !m || !d) return iso;
+  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' }).format(
+    new Date(y, m - 1, d),
+  );
+}
+
 export function ReviewStep({
   product: p,
   issues,
@@ -83,7 +101,7 @@ export function ReviewStep({
               step="audience"
               onGo={onGo}
             />
-            <Row label={t('wizard.audience.languages')} value={list(p.languages)} />
+            <Row label={t('wizard.audience.languages')} value={list(p.languages.map(languageName))} />
             <Row
               label={t('wizard.review.goal')}
               value={t(`wizard.goal.goals.${p.objective}.title`)}
@@ -102,7 +120,7 @@ export function ReviewStep({
               label={<Term id="flight">{t('wizard.review.dates')}</Term>}
               value={
                 p.flight.start && p.flight.end
-                  ? `${p.flight.start} → ${p.flight.end}`
+                  ? `${friendlyDate(p.flight.start)} → ${friendlyDate(p.flight.end)}`
                   : t('common.notGiven')
               }
             />

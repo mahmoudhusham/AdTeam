@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/card';
 import { EmptyState } from '../../components/ui/misc';
 import { fmtMoney, fmtNum, METRIC_KINDS, percent, platformName } from '../../lib/format';
 import type { Artifacts, CampaignDetail } from '../../lib/types';
+import { cn } from '../../lib/utils';
 import { flightDays, normalizeProduct } from '../../lib/wizard';
 import en from '../../locales/en.json';
 
@@ -61,6 +62,9 @@ export function OverviewTab({ campaign, arts }: { campaign: CampaignDetail; arts
   const chosen = concepts?.concepts?.[concepts.chosen_index ?? 0];
   const days = flightDays(product);
   const lines = arts.media_plan?.lines ?? [];
+  const tiles = sim ? KPIS.filter((k) => sim.total?.[k.metric]) : [];
+  const spendLikely = sim?.total?.spend?.p50 ?? 0;
+  const underSpent = !!sim && product.budget.amount > 0 && spendLikely < 0.95 * product.budget.amount;
 
   if (!arts.analysis && !sim && !arts.strategy)
     return <EmptyState title={t('overview.noResults')} />;
@@ -93,8 +97,13 @@ export function OverviewTab({ campaign, arts }: { campaign: CampaignDetail; arts
             <HowSure />
           </div>
           <p className="mb-3 text-sm text-muted">{t('overview.likelyIntro')}</p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {KPIS.filter((k) => sim.total?.[k.metric]).map((k) => (
+          <div
+            className={cn(
+              'grid gap-4 sm:grid-cols-2',
+              tiles.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3',
+            )}
+          >
+            {tiles.map((k) => (
               <KpiTile
                 key={k.metric}
                 testId={`kpi-${k.metric}`}
@@ -105,6 +114,20 @@ export function OverviewTab({ campaign, arts }: { campaign: CampaignDetail; arts
               />
             ))}
           </div>
+          {underSpent && (
+            <div
+              data-testid="unspent-warning"
+              className="mt-4 flex flex-col gap-2 rounded-xl border border-warn/50 bg-warn-soft p-4 text-sm"
+            >
+              <SimBadge className="self-start" />
+              <p className="text-text">
+                {t('overview.unspent', {
+                  spend: fmtMoney(spendLikely, cur),
+                  budget: fmtMoney(product.budget.amount, cur),
+                })}
+              </p>
+            </div>
+          )}
         </section>
       )}
 

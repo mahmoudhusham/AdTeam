@@ -60,6 +60,8 @@ export interface Decision {
 export interface CampaignDetail extends Campaign {
   job: Job | null;
   decision: Decision | null;
+  /** Campaigns that will run before this one while it is queued. */
+  queue_ahead?: number;
 }
 
 export interface ProgressEvent {

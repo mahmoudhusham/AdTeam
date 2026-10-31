@@ -12,10 +12,10 @@ with no terminal, Python, YAML, Docker or config files. "Test" names the automat
 | 5 | Explore a finished sample campaign | Setup → **Explore the demo campaign**, or Home → demo card | P2 | `test_screenshots_all_sizes` | covered |
 | 6 | Create a campaign | Home → **New campaign** → 5-step wizard → **Start** | P2 | `test_full_journey` | covered |
 | 7 | Get help writing the product description | Wizard step 1 → **Help me write this** | P2 | `test_full_journey` | covered |
-| 8 | Leave the wizard and continue later | Drafts autosave; Home → **Continue where you left off** | P2 | manual | covered |
+| 8 | Leave the wizard and continue later, or delete a draft | Drafts autosave; Home → **Continue where you left off** / **Delete draft** | P2 | manual | covered |
 | 9 | Follow the team while it works | Campaign → Team at work (org chart, feed, live text) | P2 | `test_full_journey` | covered |
 | 10 | Approve or edit the brief | "Needs you" card → edit → **Looks good — continue** | P2 | `test_full_journey` | covered |
-| 11 | Pick a creative concept or ask for another round | "Needs you" card → **Go with this one** / **Ask for another round** | P2 | `test_full_journey` | covered |
+| 11 | Pick a creative concept or ask for another round | "Needs you" card → **Go with this one** / **Ask for another round** | P2 | `test_full_journey` (both) | covered |
 | 12 | Pause, resume or cancel a run | Team at work → **Pause** / **Resume** / **Cancel** | P2 | API test | covered |
 | 13 | Retry after an error | Team at work → error message → **Retry** | P2 | manual | covered |
 | 14 | Read the campaign summary and likely results | Workspace → Overview | P2 | `test_full_journey` | covered |

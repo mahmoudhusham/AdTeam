@@ -87,7 +87,7 @@ export function notSureDefaults(
   return {
     objective: 'launch',
     budget: { amount: 5000, currency: 'USD' },
-    flight: { start: isoDate(addDays(today, 7)), end: isoDate(addDays(today, 37)) },
+    flight: { start: isoDate(addDays(today, 7)), end: isoDate(addDays(today, 36)) },
   };
 }
 

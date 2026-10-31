@@ -9,6 +9,10 @@ export const GLOSSARY_TERMS = [
   'flight',
   'impressions',
   'conversion',
+  'hook',
+  'cta',
+  'benchmark',
+  'fatigue',
 ] as const;
 
 export type TermId = (typeof GLOSSARY_TERMS)[number] | 'simulation';

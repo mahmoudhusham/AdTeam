@@ -120,8 +120,8 @@ function BriefDecision({ campaign, decision }: { campaign: CampaignDetail; decis
         {text('audience_summary', t('decision.audience'), true)}
         {text('key_message', t('decision.keyMessage'), true)}
         <div className="grid gap-4 sm:grid-cols-2">
-          {text('budget_notes', t('decision.budgetNotes'))}
-          {text('timeline', t('decision.timeline'))}
+          {text('budget_notes', t('decision.budgetNotes'), true)}
+          {text('timeline', t('decision.timeline'), true)}
         </div>
 
         {assumptions.length > 0 && (
@@ -244,14 +244,14 @@ function ConceptDecision({ campaign, decision }: { campaign: CampaignDetail; dec
               <ConceptRow label={t('decision.tone')}>{c.tone}</ConceptRow>
               <ConceptRow label={t('decision.why')}>{c.why_it_works}</ConceptRow>
               {rec && payload.choice_reason && (
-                <p className="rounded-lg bg-surface p-3 text-sm leading-relaxed" dir="auto">
-                  {payload.choice_reason}
-                </p>
+                <div className="rounded-lg bg-surface p-3">
+                  <p className="text-xs font-semibold text-muted">{t('decision.whyPick')}</p>
+                  <p className="text-sm leading-relaxed" dir="auto">
+                    {payload.choice_reason}
+                  </p>
+                </div>
               )}
-              <div className="rounded-lg border border-dashed border-border p-3">
-                <p className="text-xs font-semibold text-muted">{t('decision.criticNotes')}</p>
-                <p className="text-xs text-muted">{t('decision.criticLater')}</p>
-              </div>
+
               <Button
                 data-testid={`pick-concept-${i}`}
                 className="mt-auto"
@@ -268,7 +268,7 @@ function ConceptDecision({ campaign, decision }: { campaign: CampaignDetail; dec
       <div className="mt-5 flex flex-col gap-3">
         {noRoundsLeft ? (
           <div className="flex flex-col gap-1">
-            <Button variant="ghost" data-testid="another-round" className="self-start" disabled>
+            <Button variant="secondary" data-testid="another-round" className="self-start" disabled>
               {t('decision.anotherRound')}
             </Button>
             <p className="text-sm text-muted" data-testid="no-rounds-left">
@@ -277,7 +277,7 @@ function ConceptDecision({ campaign, decision }: { campaign: CampaignDetail; dec
           </div>
         ) : !round ? (
           <Button
-            variant="ghost"
+            variant="secondary"
             data-testid="another-round"
             className="self-start"
             onClick={() => setRound(true)}

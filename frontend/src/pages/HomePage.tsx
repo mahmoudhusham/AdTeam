@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
-import { EngineLight } from '../components/EngineLight';
 import { IconArrowRight, IconBook, IconPlus, IconSparkle } from '../components/icons';
 import { ProductPlaceholder } from '../components/ProductPlaceholder';
 import { CampaignStatusChip } from '../components/StatusChip';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { Dialog } from '../components/ui/dialog';
 import { ErrorMessage, Skeleton } from '../components/ui/misc';
 import { useToast } from '../components/ui/toast';
 import { Tooltip } from '../components/ui/tooltip';
@@ -51,7 +51,10 @@ export function HomePage() {
     onError: (e) => toast(errorText(e, t('home.demoFailed')), 'danger'),
   });
 
-  const campaigns = list.data ?? [];
+  // Drafts the user never even named are noise ("Start my first campaign" makes one at once).
+  const campaigns = (list.data ?? []).filter(
+    (c) => !(c.status === 'draft' && !c.product?.name?.trim()),
+  );
   const hasDemo = campaigns.some((c) => c.is_demo);
   const resume = campaigns.find(
     (c) => !c.is_demo && ['needs_you', 'running', 'queued', 'paused', 'draft'].includes(c.status),
@@ -157,10 +160,7 @@ export function HomePage() {
         </section>
 
         <aside className="flex flex-col gap-4">
-          <Card className="p-5">
-            <h2 className="mb-3 text-sm font-semibold text-muted">{t('home.engineTitle')}</h2>
-            <EngineLight />
-          </Card>
+
           <Card className="p-5">
             <Tooltip content={t('home.learningsHint')}>
               <h2 tabIndex={0} className="text-sm font-semibold text-muted">
@@ -188,11 +188,65 @@ export function HomePage() {
 
 function CampaignCard({ c }: { c: Campaign }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [confirm, setConfirm] = useState(false);
+  const del = useMutation({
+    mutationFn: () => api.deleteDraft(c.id),
+    onSuccess: () => {
+      setConfirm(false);
+      void qc.invalidateQueries({ queryKey: keys.campaigns });
+    },
+    onError: (e) => toast(errorText(e, t('home.deleteFailed')), 'danger'),
+  });
+  return (
+    <div className="relative">
+      {c.status === 'draft' && (
+        <>
+          <Button
+            size="sm"
+            variant="secondary"
+            data-testid={`delete-draft-${c.id}`}
+            className="absolute end-3 top-3 z-10"
+            onClick={() => setConfirm(true)}
+          >
+            {t('home.deleteDraft')}
+          </Button>
+          <Dialog
+            open={confirm}
+            onOpenChange={setConfirm}
+            title={t('home.deleteTitle')}
+            description={t('home.deleteBody', { name: c.name || t('home.untitled') })}
+            footer={
+              <>
+                <Button variant="secondary" onClick={() => setConfirm(false)}>
+                  {t('home.deleteKeep')}
+                </Button>
+                <Button
+                  variant="danger"
+                  data-testid={`delete-draft-confirm-${c.id}`}
+                  onClick={() => del.mutate()}
+                  disabled={del.isPending}
+                >
+                  {t('home.deleteDraft')}
+                </Button>
+              </>
+            }
+          />
+        </>
+      )}
+      <CampaignLink c={c} />
+    </div>
+  );
+}
+
+function CampaignLink({ c }: { c: Campaign }) {
+  const { t } = useTranslation();
   return (
     <Link
       to={campaignLink(c)}
       data-testid={`campaign-card-${c.id}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-card transition-colors hover:border-accent"
+      className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-card transition-colors hover:border-accent"
     >
       <ProductPlaceholder label={t('home.productImage')} className="h-28" />
       <div className="flex flex-1 flex-col gap-2 p-4">

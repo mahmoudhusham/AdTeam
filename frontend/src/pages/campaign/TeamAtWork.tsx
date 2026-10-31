@@ -355,7 +355,13 @@ function RunControls({
         valueText={t('campaign.progressValue', { pct })}
         testId="progress-bar"
       />
-      {c.status === 'queued' && <p className="text-sm text-muted">{t('campaign.queuedNote')}</p>}
+      {c.status === 'queued' && (
+        <p className="text-sm text-muted">
+          {c.queue_ahead
+            ? t('campaign.queuedAhead', { count: c.queue_ahead })
+            : t('campaign.queuedNote')}
+        </p>
+      )}
       {c.status === 'paused' && <Message tone="info">{t('campaign.pausedNote')}</Message>}
       {c.status === 'cancelled' && <Message tone="info">{t('campaign.cancelledNote')}</Message>}
       {c.status === 'error' && (

@@ -6,7 +6,7 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 ## Phase checklist
 - [x] P0 Foundations (2026-10-31)
 - [x] P1 Ugly end-to-end (text, CLI) (2026-10-31)
-- [ ] P2 App shell + GUI v1 → **demo stop**
+- [x] P2 App shell + GUI v1 (2026-10-31) → **demo stop: waiting for the human**
 - [ ] P3 Full team
 - [ ] P4 Simulator v2
 - [ ] P5 Learning loop + team experiment
@@ -87,7 +87,7 @@ The first try missed the 30-minute target, and the E2E tests were sharing the CP
 
 **Time:** about 2 h, mostly benchmark wall-clock.
 
-### P2 App shell + GUI v1 — IN PROGRESS (paused at usage limit, 2026-10-31)
+### P2 App shell + GUI v1 — work-in-progress note (superseded by the report below)
 **Built:**
 - FastAPI app (token plus Host/Origin checks, SSE, decisions, copy edit and undo, demo)
 - Worker process
@@ -106,3 +106,55 @@ The review fixes are done on the backend side: answering a decision after a paus
 1. The frontend polish list sent to the frontend subagent was interrupted part-way: toasts, close-window note, queue note, draft cleanup, placeholders, language and date formats, day counting, brief textareas, Term wrapping, concept-card labels, KPI grid, unspent-budget callout, platform names, amber contrast, i18n errors. Check which items landed with `git diff` and finish the rest.
 2. Re-run `uv run pytest -m e2e tests/e2e`. The E2E test now also exercises "another round" and waits for `setup-models-ok`. `shot()` unsticks the header and waits for toasts to clear.
 3. Re-review the screenshots, write the full P2 report here, commit, then **stop for the hands-on demo**.
+
+### P2 App shell + GUI v1 — 2026-10-31
+**Built:**
+- **Backend:** FastAPI on 127.0.0.1 with a random port and a per-launch token. A pure-ASGI middleware checks Host, Origin and the token, plus a query-param token for EventSource.
+  - SSE progress with Last-Event-ID replay.
+  - Every other P2 endpoint: campaign CRUD with autosave, start/pause/cancel/resume, decisions, artifacts, copy edit with undo history, "Help me write this", the demo campaign, Ollama status/start/pull (progress streamed), hardware check, run-time estimate, settings.
+- **Worker:** a separate spawn process. It runs one job at a time from the SQLite queue and requeues stale jobs on start, so runs resume from the LangGraph checkpoint after a crash. Events and "Needs you" decisions are written to SQLite.
+- **Frontend:** React 19, Vite 8, Tailwind 4, hand-written shadcn-style components on Radix, TanStack Query, React Router 7 and i18next, with every string in `en.json`. The frontend subagent built it against a fixed API contract.
+  - Screens: first-run setup, Home, 5-step wizard with autosave, Team at work (org chart, live feed, live text per agent, progress, pause/cancel/resume), decision cards (brief editing, concept picker with "another round"), workspace with Overview and Ads, and the Glossary.
+  - Later tabs and pages show friendly "coming in a later version" states.
+- **Desktop:** `desktop/launch.py` opens a pywebview (WebView2) window and falls back to the browser.
+
+**Reviews:**
+- **Spec review (subagent):** PASS WITH GAPS. It found one real bug: pausing during a decision and then answering it left the campaign stuck forever. Fixed; answering now requeues the job, and an API test covers it.
+- **UI tester (subagent):** keyboard reach, focus rings, 200% zoom and error pages all OK. It listed 15 visual issues. All were fixed:
+  - toasts: 4 s, cleared on route change, bottom corner
+  - honest close-window note (no notifications until P7)
+  - queue position shown
+  - unnamed drafts hidden, plus "Delete draft"
+  - no duplicate engine light
+  - no focus ring on programmatically focused headings
+  - neutral "e.g." placeholders
+  - language names and local dates on Review
+  - consistent 30-day default flight
+  - brief textareas
+  - four new glossary terms (hook, CTA, benchmark, ad fatigue)
+  - Critic placeholder removed; "Why the Creative Director picks it" label
+  - real buttons for another round, Approve and Reject
+  - KPI grid without gaps
+  - unspent-budget warning on Overview
+  - platform display names
+  - "Video idea" preview for video ads
+  - darker amber (AA)
+  - API errors moved to i18n
+- **My own review:** I added "Joins later" for agents whose roles start in later phases, a "Thanks…" event when a decision is answered, the "Speed setting" wording, and no time-left estimate while waiting on the user.
+
+**Acceptance:** a campaign can be started, followed and reviewed entirely in the GUI.
+- `uv run pytest`: 47 passed.
+- `uv run pytest -m e2e tests/e2e`: **5 passed**. This covers setup with a mocked Ollama, the wizard, the live view, the brief and concept decisions including another round, Overview, Ads edit/save/undo, every tab, and screenshots at 1366×768 and 1920×1080 in light and dark, asserting no horizontal scroll.
+- Frontend: lint clean, 22 Vitest tests, build OK.
+
+**Deviations (all planned stubs, §15.7):**
+- Photo upload, Approve/Reject, "Make another version", Critic notes, and the Plan/Partners/PR/Results/Compliance/Learnings/Export tabs, Help and Settings arrive in P3–P5.
+- Setup's "Get the free AI engine" opens the download page. The installer download and launch, voice check and cloud keys are P7.
+- Windows notifications are P7.
+
+**Known issues:**
+- The dev launcher's worker is a daemon, so closing the window stops a run until the next launch (it resumes then).
+- E2E doesn't yet cover the pause/cancel buttons or the error card through the GUI; the API tests cover the logic.
+- The JS bundle is 573 kB, not yet code-split.
+
+**Time:** about 3 h, including two subagent review rounds.

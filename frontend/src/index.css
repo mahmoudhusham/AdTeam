@@ -16,7 +16,7 @@
   --accent-ink: #0b5c56;
   --ok: #15803d;
   --ok-soft: #e6f4ea;
-  --warn: #a15c07;
+  --warn: #8a4b05;
   --warn-soft: #fdf3e1;
   --danger: #b42318;
   --danger-soft: #fdecea;
@@ -88,6 +88,11 @@ body {
 body {
   margin: 0;
   min-width: 320px;
+}
+
+/* Headings focused by code (route changes) aren't controls: no ring. */
+[tabindex='-1']:focus {
+  outline: none;
 }
 
 :focus-visible {

@@ -11,6 +11,8 @@ import type {
   TeamInfo,
 } from './types';
 
+import { plainT } from '../i18n';
+
 const KEY = 'adteam-token';
 
 function readToken(): string {
@@ -55,14 +57,14 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, "Can't reach the AdTeam engine. Close and reopen the app.");
+    throw new ApiError(0, plainT('errors.unreachable'));
   }
   if (!res.ok) {
-    let msg = 'Something went wrong. Please try again.';
+    let msg = plainT('errors.generic');
     try {
       const j = await res.json();
       msg = j.detail ?? j.error ?? msg;
-      if (typeof msg !== 'string') msg = 'Some fields are not valid. Please check them.';
+      if (typeof msg !== 'string') msg = plainT('errors.invalidFields');
     } catch {
       /* not json */
     }

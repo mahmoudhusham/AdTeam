@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { plainT } from '../../i18n';
 import { IconPencil, IconUndo } from '../../components/icons';
 import { Button } from '../../components/ui/button';
+import { Term } from '../../components/Term';
 import { Card } from '../../components/ui/card';
 import { Input, Textarea } from '../../components/ui/input';
 import { EmptyState } from '../../components/ui/misc';
@@ -133,6 +134,7 @@ function PlatformGroup({
               index={i}
               variant={v}
               keyVisual={keyVisual}
+              isVideo={/video/i.test(pc.format ?? '')}
               editing={editing === i}
               saving={save.isPending}
               onEdit={() => setEditing(i)}
@@ -173,7 +175,7 @@ function PlatformGroup({
               <div>
                 <h3 className="text-sm font-semibold">{t('ads.why')}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-muted" dir="auto">
-                  {pc.rationale}
+                  {withPlatformNames(pc.rationale)}
                 </p>
               </div>
             )}
@@ -181,6 +183,13 @@ function PlatformGroup({
         </Card>
       )}
     </section>
+  );
+}
+
+/** Model text says "meta"/"tiktok"; show the display names users know. */
+function withPlatformNames(text: string): string {
+  return text.replace(/\b(meta|tiktok|youtube|linkedin|google_search|snapchat)\b/gi, (m) =>
+    platformName(plainT, m.toLowerCase(), en.platforms),
   );
 }
 
@@ -195,6 +204,7 @@ function AdCard({
   index,
   variant,
   keyVisual,
+  isVideo,
   editing,
   saving,
   onEdit,
@@ -206,6 +216,7 @@ function AdCard({
   index: number;
   variant: AdVariant;
   keyVisual: string;
+  isVideo: boolean;
   editing: boolean;
   saving: boolean;
   onEdit: () => void;
@@ -237,14 +248,14 @@ function AdCard({
         {editing ? (
           <div className="flex flex-col gap-2 px-1">
             <label className="text-xs font-medium text-muted">
-              {t('ads.hook')}
+              <Term id="hook">{t('ads.hook')}</Term>
               <Input className="mt-1" {...field('hook')} />
             </label>
             <div
               className="grid aspect-square place-items-center rounded-xl bg-surface-2 p-3 text-center text-xs text-muted italic"
               dir="auto"
             >
-              {keyVisual || t('ads.imagePlaceholder')}
+              {keyVisual || t(isVideo ? 'ads.videoPlaceholder' : 'ads.imagePlaceholder')}
             </div>
             <label className="text-xs font-medium text-muted">
               {t('ads.headline')}
@@ -255,7 +266,7 @@ function AdCard({
               <Textarea className="mt-1 min-h-20" rows={3} {...field('primary_text')} />
             </label>
             <label className="text-xs font-medium text-muted">
-              {t('ads.cta')}
+              <Term id="cta">{t('ads.cta')}</Term>
               <Input className="mt-1" {...field('cta')} />
             </label>
           </div>
@@ -269,8 +280,9 @@ function AdCard({
               dir="auto"
             >
               <span>
-                <span className="mb-1 block font-medium not-italic">
-                  {t('ads.imagePlaceholder')}
+                <span className="mb-1 flex items-center justify-center gap-1.5 font-medium not-italic">
+                  {isVideo && <span aria-hidden="true">▶</span>}
+                  {t(isVideo ? 'ads.videoPlaceholder' : 'ads.imagePlaceholder')}
                 </span>
                 {keyVisual}
               </span>
@@ -322,7 +334,7 @@ function AdCard({
             <Later>
               <Button
                 size="sm"
-                variant="ghost"
+                variant="secondary"
                 aria-disabled="true"
                 className="cursor-not-allowed opacity-60"
               >
@@ -332,7 +344,7 @@ function AdCard({
             <Later>
               <Button
                 size="sm"
-                variant="ghost"
+                variant="secondary"
                 aria-disabled="true"
                 className="cursor-not-allowed opacity-60"
               >

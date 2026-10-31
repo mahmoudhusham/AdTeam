@@ -15,11 +15,11 @@ describe('defaults', () => {
     expect(p.objective).toBe('launch');
     expect(p.price).toBeNull();
   });
-  it('"I\'m not sure" picks launch, 5000 USD, +7 → +37 days', () => {
+  it('"I\'m not sure" picks launch, 5000 USD, +7 → +36 days (30 days, inclusive)', () => {
     const d = notSureDefaults(new Date(2026, 9, 31));
     expect(d.objective).toBe('launch');
     expect(d.budget).toEqual({ amount: 5000, currency: 'USD' });
-    expect(d.flight).toEqual({ start: '2026-11-07', end: '2026-12-07' });
+    expect(d.flight).toEqual({ start: '2026-11-07', end: '2026-12-06' });
   });
   it('fills missing draft fields', () => {
     const p = normalizeProduct({ name: 'GlowBrew', objective: 'bogus' as never });
@@ -44,7 +44,7 @@ describe('validateProduct', () => {
       ...notSureDefaults(new Date(2026, 9, 31)),
     };
     expect(validateProduct(p)).toEqual([]);
-    expect(flightDays(p)).toBe(31);
+    expect(flightDays(p)).toBe(30);
   });
   it('rejects an end date before the start and bad links', () => {
     const p = {
