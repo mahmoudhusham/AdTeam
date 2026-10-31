@@ -29,6 +29,8 @@ def run(
     from adteam.product import load_product
     from adteam.runtime import RunContext
 
+    if llm not in ("fake", "ollama", "settings"):
+        raise typer.BadParameter("--llm must be one of: fake, ollama, settings")
     settings = get_settings()
     if llm == "ollama":
         settings = settings.model_copy(update={
@@ -57,8 +59,12 @@ def run(
         mode="autopilot",
         emit=emit,
     )
-    cp = open_checkpointer(settings.checkpoint_path)
-    outcome = run_campaign(ctx, uuid.uuid4().hex, cp)
+    # CLI runs keep their checkpoint inside the campaign folder, not in the app's data folder.
+    cp = open_checkpointer(folder / "_state" / "checkpoints.db")
+    try:
+        outcome = run_campaign(ctx, uuid.uuid4().hex, cp)
+    finally:
+        cp.conn.close()
     secs = time.perf_counter() - t0
     u = ctx.usage.as_dict()
     typer.echo(f"\nDone in {secs / 60:.1f} min ({secs:.0f}s). LLM calls: {u['calls']}, "

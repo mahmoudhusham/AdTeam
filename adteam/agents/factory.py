@@ -75,7 +75,8 @@ def build_system_prompt(title: str, roles: list[str], folder: Path | None = None
     head = (
         f"You are the {title} on AdTeam, an AI marketing team. You cover these roles: "
         f"{role_names}. Follow your playbook(s) below. Be specific and practical. "
-        "Write plain English a non-marketer understands. Never invent facts, statistics, "
+        "Write plain English a non-marketer understands. Be brief: each text field is one or "
+        "two short sentences, each list has 2-4 items. Never invent facts, prices, statistics, "
         "reviews or quotes; write [NEEDS SOURCE] instead."
     )
     return head + "\n\n" + "\n\n---\n\n".join(load_playbook(r, folder) for r in roles)
@@ -91,6 +92,9 @@ def load_team(
     if name not in presets:
         raise TeamConfigError(f"Team preset {name!r} is not defined in {path.name}.")
     cfg = presets[name] or {}
+    if name == "custom" and not (cfg.get("agents") or {}):
+        # Nothing customised yet: start from the default grouping.
+        cfg = {**(presets.get("lean11") or {}), "description": cfg.get("description", "")}
     agents: dict[str, AgentSpec] = {}
     for aid, a in (cfg.get("agents") or {}).items():
         agents[aid] = AgentSpec(

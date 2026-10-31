@@ -17,6 +17,12 @@ from typing import Any
 from adteam.config import Settings, Tier, TierModel
 
 TokenCallback = Callable[[str], None]
+PAID_PROVIDERS = {"anthropic", "openai_compatible"}
+MAX_OUTPUT_TOKENS = 1400
+
+
+class SpendCapError(RuntimeError):
+    """A paid provider was requested while the spending cap is zero. Message is plain language."""
 
 
 @dataclass
@@ -101,6 +107,7 @@ class LangChainLLM(LLM):
                 "num_ctx": self.num_ctx,
                 "reasoning": False,  # thinking mode is far too slow on CPU
                 "keep_alive": "10m",
+                "num_predict": MAX_OUTPUT_TOKENS,  # stops a runaway reply eating minutes of CPU
             }
             if json_schema is not None:
                 kw["format"] = json_schema
@@ -164,4 +171,10 @@ def make_llm(
         from adteam.llm.fake import FakeLLM
 
         return FakeLLM(usage=usage)
+    if tm.provider in PAID_PROVIDERS and settings.max_spend_usd <= 0:
+        # TODO(P3): per-run cost estimate + "Needs you" spend approval card (§3, §7).
+        raise SpendCapError(
+            "A paid cloud AI model is selected but your spending cap is 0. Raise the cap in "
+            "Settings, or switch back to the free local AI engine."
+        )
     return LangChainLLM(tm, settings, num_ctx=settings.preset_obj(preset).num_ctx, usage=usage)

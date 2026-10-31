@@ -51,6 +51,15 @@ def build_report(ctx, artifacts: dict) -> str:
         f"**{who}.** {(a.get(key) or {}).get('rationale', '')}" for key, who in RATIONALE_ORDER if a.get(key)
     )
     fixed = "\n".join(f"- {x}" for x in (sim.get("meta") or {}).get("assumptions_fixed", []))
+    spent = (t.get("spend") or {}).get("p50", 0)
+    budget = p.budget.amount
+    if budget and spent < 0.95 * budget:
+        fixed += (
+            f"\n- **Not all of the budget can be used:** the plan can likely spend only about "
+            f"{fmt_num(spent, 'money', cur)} of {fmt_num(budget, 'money', cur)} without showing "
+            "the same people the ads more often than the frequency caps allow. Widen the "
+            "audience, raise the caps or lower the budget."
+        )
 
     return f"""# {p.name}: campaign report
 

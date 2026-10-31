@@ -160,8 +160,9 @@ def _checkpoint_node(ctx: RunContext, name: str):
         if ctx.mode == "autopilot":
             return {"decisions": {name: {"auto": True}}}
         c = state["artifacts"]["concepts"]
-        answer = interrupt({"kind": name, "concepts": c}) or {}
         rounds = state.get("concept_rounds", 0)
+        left = max(ctx.preset_obj.max_review_rounds - rounds, 0)
+        answer = interrupt({"kind": name, "concepts": c, "rounds_left": left}) or {}
         if answer.get("another_round"):
             return {"decisions": {name: answer}, "concept_rounds": rounds + 1}
         idx = int(answer.get("chosen_index", c.get("chosen_index", 0)))
@@ -179,8 +180,13 @@ def _checkpoint_node(ctx: RunContext, name: str):
 def _concept_router(ctx: RunContext, cd_node: str, next_node: str):
     def route(state: CampaignState) -> str:
         d = (state.get("decisions") or {}).get("pick_concept") or {}
-        if d.get("another_round") and state.get("concept_rounds", 0) <= ctx.preset_obj.max_review_rounds:
+        if not d.get("another_round"):
+            return next_node
+        if state.get("concept_rounds", 0) <= ctx.preset_obj.max_review_rounds:
             return cd_node
+        ctx.say("creative_director", "done",
+                "No more concept rounds are left on this speed setting, so the team is going "
+                "ahead with the Creative Director's recommended concept.")
         return next_node
 
     return route

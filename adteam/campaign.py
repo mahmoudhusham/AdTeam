@@ -79,6 +79,10 @@ def run_campaign(
                     pending = t.interrupts[0].value
         return Outcome("needs_you", pending, state.values.get("artifacts", {}), secs)
     arts = state.values.get("artifacts", {})
+    if ctx.backend != "fake":
+        from adteam.system import record_speed
+
+        record_speed(ctx.settings, ctx.preset, ctx.usage.as_dict())
     write_json(ctx.campaign_dir / "run.json", {
         "preset": ctx.preset, "team": ctx.team.preset, "mode": ctx.mode,
         "usage": ctx.usage.as_dict(), "llm_backend": ctx.backend or "settings",

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 Platform = Literal["meta", "tiktok", "youtube", "linkedin", "google_search", "x", "snapchat"]
 
@@ -92,10 +92,22 @@ class FunnelStage(BaseModel):
     kpi: str
 
 
+def _fraction(v):
+    """Small models often write 70 or '70%' for 0.7. Accept both."""
+    if isinstance(v, str):
+        v = v.strip().rstrip("%").strip()
+        v = float(v) if v else 0.0
+    if isinstance(v, int | float) and 1 < v <= 100:
+        return v / 100
+    return v
+
+
 class BudgetSlice(BaseModel):
     bucket: Literal["proven", "emerging", "experimental"]
-    share: float = Field(ge=0, le=1)
+    share: float = Field(ge=0, le=1, description="A fraction, e.g. 0.7 for 70%.")
     what: str
+
+    _share = field_validator("share", mode="before")(_fraction)
 
 
 class Strategy(_Out):
@@ -152,11 +164,13 @@ class MediaLine(BaseModel):
     platform: Platform
     placement: str
     objective: Literal["awareness", "consideration", "conversion", "launch"]
-    budget_share: float = Field(ge=0, le=1)
+    budget_share: float = Field(ge=0, le=1, description="A fraction, e.g. 0.5 for 50%.")
     bucket: Literal["proven", "emerging", "experimental"]
     targeting: str
     frequency_cap_per_week: int = Field(ge=1, le=20)
     reason: str
+
+    _share = field_validator("budget_share", mode="before")(_fraction)
 
 
 class MediaPlan(_Out):

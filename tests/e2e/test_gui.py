@@ -31,11 +31,14 @@ def test_full_journey(page: Page, app_url: str):
     expect(page.get_by_text(re.compile(r"100|ready|done|downloaded", re.I)).first).to_be_visible(timeout=T)
     shot(page, "04_setup_models")
     page.get_by_test_id("setup-next").click()
-    page.get_by_test_id("setup-finish").click()
+    shot(page, "04b_setup_done")
+    page.get_by_test_id("setup-finish").click()  # "Start my first campaign" opens the wizard
 
-    # --- home ---
+    # --- home (empty), then a new campaign ---
+    expect(page.get_by_test_id("field-name")).to_be_visible(timeout=T)
+    page.goto(f"{app_url}/")
     expect(page.get_by_test_id("new-campaign")).to_be_visible(timeout=T)
-    expect(page.get_by_test_id("engine-light")).to_be_visible()
+    expect(page.get_by_test_id("engine-light").first).to_be_visible()
     shot(page, "05_home_empty")
     page.get_by_test_id("new-campaign").click()
 

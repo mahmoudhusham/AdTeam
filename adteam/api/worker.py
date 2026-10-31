@@ -75,6 +75,7 @@ def run_job(job: Job) -> None:
     from adteam.agents.factory import load_team
     from adteam.campaign import open_checkpointer, run_campaign
     from adteam.llm import AgentOutputError
+    from adteam.llm.base import SpendCapError
     from adteam.product import Product
     from adteam.runtime import RunContext
 
@@ -128,6 +129,9 @@ def run_job(job: Job) -> None:
         return
     except AgentOutputError as e:
         _fail(job, camp, e.plain, str(e))
+        return
+    except SpendCapError as e:
+        _fail(job, camp, str(e), str(e))
         return
     except Exception as e:  # noqa: BLE001 - must never crash the worker
         _fail(job, camp, _plain_error(e), traceback.format_exc())

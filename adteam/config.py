@@ -12,10 +12,10 @@ import os
 import sys
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, JsonConfigSettingsSource, SettingsConfigDict
 
 Provider = Literal["ollama", "anthropic", "openai_compatible", "fake"]
 Tier = Literal["strategic", "worker", "embed"]
@@ -97,7 +97,7 @@ PRESETS: dict[str, Preset] = {
         max_review_rounds=2,
         n_concepts=3,
         copy_platforms=2,
-        copy_variants=3,
+        copy_variants=2,
         personas=8,
         mc_draws=2000,
         parallel=False,
@@ -135,6 +135,18 @@ class Settings(BaseSettings):
     max_spend_usd: float = 0.0
     temperature: float = 0.7
     team_file: Path | None = None  # defaults to the repo/bundle team.yaml
+
+    # The GUI's settings.json sits *below* environment variables, merged field by field
+    # (so ADTEAM_STRATEGIC__PROVIDER overrides only that key of a saved "strategic" block).
+    json_settings_file: ClassVar[Path | None] = None
+
+    @classmethod
+    def settings_customise_sources(cls, settings_cls, init_settings, env_settings,
+                                   dotenv_settings, file_secret_settings):
+        sources = [init_settings, env_settings]
+        if cls.json_settings_file is not None and cls.json_settings_file.exists():
+            sources.append(JsonConfigSettingsSource(settings_cls, json_file=cls.json_settings_file))
+        return tuple(sources)
 
     @property
     def db_path(self) -> Path:
@@ -179,19 +191,15 @@ def user_settings_file(app_data_dir: Path | None = None) -> Path:
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    data: dict = {}
     f = user_settings_file(
         Path(os.environ["ADTEAM_APP_DATA_DIR"]) if "ADTEAM_APP_DATA_DIR" in os.environ else None
     )
-    if f.exists():
-        try:
-            data = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            data = {}
-    # Environment variables win over the saved file.
-    env_keys = {k[len("ADTEAM_") :].lower() for k in os.environ if k.startswith("ADTEAM_")}
-    data = {k: v for k, v in data.items() if k not in env_keys}
-    s = Settings(**data)
+    try:
+        valid = f.exists() and isinstance(json.loads(f.read_text(encoding="utf-8")), dict)
+    except (OSError, json.JSONDecodeError):
+        valid = False  # a corrupt settings file must never stop the app from opening
+    Settings.json_settings_file = f if valid else None
+    s = Settings()
     s.ensure_dirs()
     return s
 

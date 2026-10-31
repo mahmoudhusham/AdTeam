@@ -133,8 +133,14 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     @app.get("/api/team")
     def team(preset: str | None = None):
         from adteam.agents.factory import load_team
+        from adteam.graph import PIPELINE
 
-        return load_team(s().team_file, preset=preset).to_dict()
+        out = load_team(s().team_file, preset=preset).to_dict()
+        # Agents whose roles aren't in the current process yet (later phases) are inactive.
+        active_roles = {st.role for st in PIPELINE if st.role}
+        for a in out["agents"]:
+            a["active"] = any(r in active_roles for r in a["roles"])
+        return out
 
     @app.get("/api/estimate")
     def estimate(preset: str = "balanced", backend: str | None = None):
@@ -324,7 +330,13 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
             job.resume_json = json.dumps(ans)
             c = _get(ss, d.campaign_id)
             c.status = "queued"
-            ss.add_all([d, job, c])
+            agent = {"approve_brief": "account_director", "pick_concept": "creative_director"}.get(d.kind, "account_director")
+            msg = {"approve_brief": "Thanks! You approved the brief. The team is continuing.",
+                   "pick_concept": ("You asked for new ideas. The Creative Director is on it."
+                                    if ans.get("another_round") else
+                                    "Thanks! You picked the concept. The team is continuing.")}.get(d.kind, "Thanks! The team is continuing.")
+            ss.add_all([d, job, c, Event(campaign_id=c.id, job_id=job.id, agent=agent,
+                                         status="done", message=msg)])
             ss.commit()
             return {"ok": True}
 
@@ -347,6 +359,8 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
 
         with db() as ss:
             c = _get(ss, cid)
+        if not c.folder:
+            raise HTTPException(409, "Start the campaign first; there is no ad copy yet.")
         folder = Path(c.folder)
         arts = load_artifacts(folder)
         cur = (arts.get("copy") or {}).get(platform)

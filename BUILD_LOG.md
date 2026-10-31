@@ -5,7 +5,7 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 
 ## Phase checklist
 - [x] P0 Foundations (2026-10-31)
-- [ ] P1 Ugly end-to-end (text, CLI)
+- [x] P1 Ugly end-to-end (text, CLI) (2026-10-31)
 - [ ] P2 App shell + GUI v1 → **demo stop**
 - [ ] P3 Full team
 - [ ] P4 Simulator v2
@@ -42,3 +42,47 @@ The simulator v1 and `report.md` were written at the same time, so the P0 accept
 **Known issues:** CI has not run (no remote yet). The priors are unverified vendor-blog ranges.
 
 **Time:** about 1.5 h, mostly waiting on a ~2 MB/s network (models plus packages).
+
+### P0 review follow-up — 2026-10-31
+The spec-reviewer subagent ran as a general-purpose agent following `.claude/agents/spec-reviewer.md`, because project agents only register in a new session. Verdict: PASS WITH GAPS, nothing blocking. Gaps fixed:
+- The media plan only covers platforms that have ads written for them.
+- The fake team follows must-say and the per-platform format.
+- `settings.json` merges below environment variables, key by key, using a pydantic-settings source.
+- Paid providers are refused while the spending cap is 0 (`SpendCapError`). TODO(P3): spend approval card.
+- The `custom` team starts from lean11.
+- CLI runs keep their checkpoint inside the campaign folder, and `--llm` is validated.
+- When concept rounds run out, a plain-language event says so, and the interrupt payload carries `rounds_left`.
+- `edit_copy` on a draft returns 409.
+
+Deferred to P4: one region multiplier per campaign (Shiftly targets GB and US). Noted as intended for now: full17 agents whose roles start in P3 load but don't run.
+
+### P1 Ugly end-to-end (text, CLI) — 2026-10-31
+**Built:** real prompts for Account Director → Planner (research, messaging) → Strategist → Creative Director → Copywriter (2 platforms) → Media Planner → simulator v1 (priors + delivery + Monte Carlo) → Analyst → `report.md`. Earlier work reaches each prompt as compact digests.
+
+Priors are sourced 2026 vendor ranges in `data/benchmarks.yaml`, all `verified: false`. The §4.3 property tests pass, and Monte Carlo plus sensitivity runs in well under 1 s.
+
+**Benchmarks on this machine** (i5-1035G1, 7.7 GB, CPU only):
+
+| Model | Prefill | Generation |
+|---|---|---|
+| qwen3.5:4b | 30 tok/s | 6.6 tok/s |
+| qwen3.5:2b | 46 tok/s | 12 tok/s |
+
+| Run | Time | Calls | Output tokens | Retries |
+|---|---|---|---|---|
+| Balanced (4B), GlowBrew, first try | 33.6 min | 9 | 7,610 | 0 |
+| **Balanced (4B), GlowBrew, tuned** | **26.3 min** ✅ | 10 | 6,996 | 1 |
+| **Speed (2B), Shiftly** | **10.8 min** ✅ | 9 | 4,265 | 0 |
+
+The first try missed the 30-minute target, and the E2E tests were sharing the CPU during it. Tuning to get under it: a brevity rule in every agent's system prompt, `num_predict=1400`, and Balanced copy variants cut from 3 to 2. The 2B model's first Speed attempt failed after 3 tries because it wrote budget shares as 70/20/10. Schemas now accept percentages as fractions (test added). Measured seconds per call (4B 157 s, 2B 72 s) are saved to `settings.json` after each real run and drive the GUI's time estimate.
+
+**Quality notes:** the 4B copy is good and on-brief, with must-say lines used naturally. The 2B Analyst wrote a slogan as its headline, so the headline is now computed from the simulation and never left to the model. Small models still add unsourced claims (e.g. "$6+ per cup", "strict labor laws"); P3 Compliance and Critic deal with this. When frequency caps stop the budget from being spent, `report.md` now says so.
+
+**Acceptance:** runs on local Ollama within the CPU target. `report.md` shows P10/P50/P90, the SIMULATED badge and the top-3 assumptions. `pytest`: 44 passed. `pytest -m local`: 1 passed (2B, 84 s).
+
+**Known issues:**
+- Reach is summed across platforms, which double-counts people (stated in the report).
+- One region per campaign.
+- The GUI Overview doesn't yet show the unspent-budget warning.
+
+**Time:** about 2 h, mostly benchmark wall-clock.

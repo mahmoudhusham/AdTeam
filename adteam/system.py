@@ -17,8 +17,29 @@ from adteam.config import EMBED_MODEL, PRESETS, Settings
 
 OLLAMA_DOWNLOAD_PAGE = "https://ollama.com/download/windows"
 
-# Seconds per LLM call, used until this computer has measured its own speed.
-DEFAULT_SECONDS_PER_CALL = {"qwen3.5:2b": 50.0, "qwen3.5:4b": 110.0}
+# Seconds per LLM call on the reference machine (i5-1035G1, 8 GB), used until this computer
+# has measured its own speed. Updated from the P1 benchmark runs in BUILD_LOG.md.
+DEFAULT_SECONDS_PER_CALL = {"qwen3.5:2b": 72.0, "qwen3.5:4b": 157.0}
+
+
+def record_speed(settings: Settings, preset: str, usage: dict) -> None:
+    """Remember this computer's real seconds-per-call so later estimates are accurate."""
+    from adteam.config import save_user_settings, user_settings_file
+
+    tm = settings.tier_model("worker", preset)
+    if tm.provider != "ollama" or not usage.get("calls"):
+        return
+    spc = usage["seconds"] / usage["calls"]
+    f = user_settings_file(settings.app_data_dir)
+    old: dict = {}
+    if f.exists():
+        try:
+            old = json.loads(f.read_text(encoding="utf-8")).get("seconds_per_call") or {}
+        except (OSError, json.JSONDecodeError):
+            old = {}
+    prev = old.get(tm.model)
+    old[tm.model] = round(spc if prev is None else 0.5 * prev + 0.5 * spc, 1)
+    save_user_settings({"seconds_per_call": old})
 
 
 def hardware() -> dict:

@@ -193,15 +193,17 @@ def _platform_copy(c: _C) -> dict:
         ("Do the math on your old habit.", "It adds up"),
         ("Tiny change, big difference.", f"Try {c.name}"),
     ]
+    must = (" " + ". ".join(c.must_say) + ".") if c.must_say else ""
     variants = [
-        {"hook": h, "headline": hl, "primary_text": f"{c.one}. See how easy it is to switch.",
+        {"hook": h, "headline": hl, "primary_text": f"{c.one}.{must} See how easy it is to switch.",
          "cta": "Start free trial" if c.b2b else "Shop now"}
         for h, hl in hooks[: max(1, min(n, 4))]
     ]
     video = platform in ("tiktok", "youtube", "snapchat")
     return {
         "platform": platform,
-        "format": "vertical video" if video else ("sponsored post" if platform == "linkedin" else "feed image"),
+        "format": "vertical video" if video else {"linkedin": "sponsored post",
+                                                  "google_search": "search ad"}.get(platform, "feed image"),
         "variants": variants,
         "video_script": (f"0-2s: hook on screen. 2-8s: show the switch to {c.name}. 8-12s: the result. 12-15s: logo and CTA." if video else ""),
         "hashtags": ["#" + c.name.replace(" ", "")] if not c.b2b else [],

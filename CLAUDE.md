@@ -22,7 +22,18 @@ uv run ruff check .
 uv run adteam run examples/glowbrew.yaml --llm fake    # whole pipeline in seconds
 uv run adteam run examples/glowbrew.yaml --llm ollama --preset balanced
 uv run adteam team --preset full17                     # show role -> agent grouping
+uv run python desktop/launch.py                        # the app in its own window (dev)
+uv run adteam serve --open-browser                     # API + worker, opens the browser
+
+# frontend (portable node via scripts/dev_env.py)
+uv run python scripts/dev_env.py npm --prefix frontend ci
+uv run python scripts/dev_env.py npm --prefix frontend run build   # -> frontend/dist (served by FastAPI)
+uv run python scripts/dev_env.py npm --prefix frontend run lint
+uv run python scripts/dev_env.py npm --prefix frontend run test -- --run
+uv run pytest -m e2e tests/e2e        # Playwright GUI journey + screenshots -> docs/screenshots/
 ```
+Fake-LLM GUI for manual poking: set `ADTEAM_STRATEGIC__PROVIDER=fake`, `ADTEAM_WORKER__PROVIDER=fake`,
+`ADTEAM_FAKE_DELAY=0.5`, and a throwaway `ADTEAM_APP_DATA_DIR`, then `uv run adteam serve --open-browser`.
 
 ## Architecture (where things are)
 - `adteam/config.py`: Settings (env `ADTEAM_*`, nested with `__`, plus `settings.json` in app
@@ -45,7 +56,16 @@ uv run adteam team --preset full17                     # show role -> agent grou
   model, summaries, one-at-a-time sensitivity), `step.py` (graph step), `summary.py` (plain words).
 - `adteam/report/markdown.py`: report.md. `adteam/outputs.py`: every §11 file writer.
 - `adteam/storage/`: SQLModel tables Campaign, Job, Event, Decision (WAL mode).
-- `adteam/api/` (P2): FastAPI + token auth + SSE + job worker process. `frontend/` (P2): React.
+- `adteam/api/`: `server.py` (FastAPI on 127.0.0.1:random port; `auth.py` pure-ASGI middleware
+  checks the per-launch token + Host + Origin; SSE progress at `/api/campaigns/{id}/events`),
+  `worker.py` (separate spawn process; one job at a time from the SQLite queue; events and
+  "Needs you" decisions written to SQLite; stale 'running' jobs requeued on start = crash resume).
+  Artifacts for the GUI are snapshotted to `<campaign>/_state/artifacts.json` after every step.
+- `frontend/`: React 19 + Vite 8 + Tailwind 4 + Radix (shadcn-style, hand-written in
+  `components/ui`) + TanStack Query + React Router 7 + i18next (all strings in
+  `src/locales/en.json`). Token arrives as `?token=` once and lives in sessionStorage.
+  Pages: `pages/Setup`, `Home`, `wizard/`, `campaign/` (TeamAtWork, DecisionCard, Workspace tabs).
+- `desktop/launch.py`: pywebview window (WebView2) with browser fallback.
 
 ## Conventions
 - Prompts are short and imperative; earlier work is passed as compact digests (`roles.d_*`), not

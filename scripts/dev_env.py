@@ -35,7 +35,11 @@ def main(argv: list[str]) -> int:
         print(__doc__)
         return 2
     e = env()
-    exe = shutil.which(argv[0], path=e["PATH"]) or argv[0]
+    exe = None
+    if sys.platform == "win32":  # node ships both "npm" (a shell script) and "npm.cmd"
+        for ext in (".cmd", ".exe", ".bat"):
+            exe = exe or shutil.which(argv[0] + ext, path=e["PATH"])
+    exe = exe or shutil.which(argv[0], path=e["PATH"]) or argv[0]
     return subprocess.call([exe, *argv[1:]], env=e)
 
 

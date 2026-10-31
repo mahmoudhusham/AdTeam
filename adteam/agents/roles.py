@@ -229,8 +229,8 @@ def copywriter(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
 
 def media_planner(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
     a = state["artifacts"]
-    platforms = list((a.get("copy") or {}).keys()) or pick_platforms(ctx, a, 2)
-    extra = pick_platforms(ctx, a, len(platforms) + 1)
+    # Only plan platforms that have ads written for them; budget with no creative is wasted.
+    extra = list((a.get("copy") or {}).keys()) or pick_platforms(ctx, a, 2)
     pr = ctx.product
     mp = ctx.ask(
         agent,
@@ -243,6 +243,7 @@ def media_planner(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         message="The Media Planner is splitting the budget across channels",
         context={"platforms": extra},
     )
+    mp.lines = [line for line in mp.lines if line.platform in extra] or mp.lines
     mp = normalize_media_plan(mp)
     outputs.write_media_plan(ctx.campaign_dir, mp, pr)
     return {"media_plan": mp.model_dump()}
@@ -274,6 +275,11 @@ def analyst(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         message="The Analyst is reading the simulated results",
         context={"headline_hint": _headline_hint(sim, ctx)},
     )
+    # The headline is the honest numeric summary, computed - never left to a small model,
+    # which may write a slogan or invent a number.
+    hint = _headline_hint(sim, ctx)
+    if hint:
+        s.headline = hint
     outputs.write_analysis(ctx.campaign_dir, s)
     return {"analysis": s.model_dump()}
 

@@ -40,3 +40,11 @@ def test_fails_loudly_and_saves_raw(tmp_path):
 def test_schema_hint_is_compact():
     h = schema_hint(Brief)
     assert '"kpis": [{' in h and len(h) < 2500
+
+
+def test_percent_shares_are_accepted_as_fractions():
+    from adteam.agents.schemas import BudgetSlice
+
+    assert BudgetSlice(bucket="proven", share=70, what="x").share == 0.7
+    assert BudgetSlice(bucket="proven", share="20%", what="x").share == 0.2
+    assert BudgetSlice(bucket="proven", share=0.1, what="x").share == 0.1
