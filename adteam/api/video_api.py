@@ -138,7 +138,7 @@ def final_plan(cid: str, clips: bool = False):
     except SpendCapError as e:
         blocked = str(e)
     if not blocked and not p["has_key"]:
-        blocked = "Add your fal.ai key (FAL_KEY) first. Cloud keys move into Settings in the next version."
+        blocked = "Add your fal.ai key (FAL_KEY) in Settings → Cloud keys first."
     return {**p, "blocked": blocked}
 
 
@@ -159,7 +159,7 @@ def make_final(cid: str, body: dict = Body(...)):
     except SpendCapError as e:
         raise HTTPException(409, str(e)) from e
     if not p["has_key"]:
-        raise HTTPException(409, "Add your fal.ai key (FAL_KEY) first.")
+        raise HTTPException(409, "Add your fal.ai key (FAL_KEY) in Settings → Cloud keys first.")
     return _queue(cid, "video_final", {"clips": clips, "confirmed_usd": confirmed})
 
 
