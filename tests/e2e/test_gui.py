@@ -201,6 +201,8 @@ def test_full_journey(page: Page, app_url: str):
 SCREENS = [
     ("home", "/"),
     ("glossary", "/glossary"),
+    ("learnings_library", "/learnings"),
+    ("compare", "/compare"),
 ]
 
 
@@ -225,6 +227,7 @@ def test_screenshots_all_sizes(browser, app_url: str, w: int, h: int, scheme: st
         ("plan", f"/campaign/{demo['id']}/plan"),
         ("partners", f"/campaign/{demo['id']}/partners"),
         ("results", f"/campaign/{demo['id']}/results"),
+        ("real_results", f"/campaign/{demo['id']}/real"),
         ("pr", f"/campaign/{demo['id']}/pr"),
         ("learnings", f"/campaign/{demo['id']}/learnings"),
         ("strategy", f"/campaign/{demo['id']}/strategy"),

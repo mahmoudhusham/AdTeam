@@ -145,6 +145,7 @@ class Settings(BaseSettings):
     max_spend_usd: float = 0.0
     temperature: float = 0.7
     team_file: Path | None = None  # defaults to the repo/bundle team.yaml
+    learn_from_fake: bool = False  # tests only: let fake-LLM runs write to the learnings ledger
 
     # The GUI's settings.json sits *below* environment variables, merged field by field
     # (so ADTEAM_STRATEGIC__PROVIDER overrides only that key of a saved "strategic" block).

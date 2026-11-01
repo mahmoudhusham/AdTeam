@@ -85,7 +85,7 @@ def run_campaign(
         record_speed(ctx.settings, ctx.preset, ctx.usage.as_dict())
     write_json(ctx.campaign_dir / "run.json", {
         "preset": ctx.preset, "team": ctx.team.preset, "mode": ctx.mode,
-        "usage": ctx.usage.as_dict(), "llm_backend": ctx.backend or "settings",
+        "usage": ctx.usage.as_dict(), "seconds": round(secs, 1), "llm_backend": ctx.backend or "settings",
         "finished": datetime.now().isoformat(timespec="seconds"),
     })
     return Outcome("done", None, arts, secs)

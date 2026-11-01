@@ -28,6 +28,7 @@ class Campaign(SQLModel, table=True):
     backend: str | None = None  # "fake" for demo/test runs
     product_json: str = "{}"
     headline: str = ""
+    experiment_id: str = ""  # set for runs made by the team experiment (hidden from Home)
     created: float = Field(default_factory=time.time)
     updated: float = Field(default_factory=time.time)
 
@@ -76,6 +77,62 @@ class Decision(SQLModel, table=True):
     payload_json: str = "{}"
     answer_json: str | None = None
     status: str = "open"  # open | answered
+    created: float = Field(default_factory=time.time)
+
+
+class Learning(SQLModel, table=True):
+    """The learnings ledger (§5). Mirrored to ``learnings.jsonl`` after every change."""
+
+    id: str = Field(default_factory=_id, primary_key=True)
+    statement: str = ""
+    scope_json: str = "{}"  # {category, region, platform, objective}
+    evidence_json: str = "[]"  # [{campaign_id, kind: sim|real, metrics, note}]
+    source: str = "sim"  # sim | real
+    confidence: float = 0.2
+    status: str = "hypothesis"  # hypothesis | validated | refuted | retired
+    embedding_json: str = "[]"
+    embed_model: str = ""
+    created: float = Field(default_factory=time.time)
+    updated: float = Field(default_factory=time.time)
+
+
+class PriorUpdate(SQLModel, table=True):
+    """History of prior changes made from real results (never from simulations)."""
+
+    id: str = Field(default_factory=_id, primary_key=True)
+    campaign_id: str = Field(index=True)
+    platform: str = ""
+    metric: str = ""
+    n: float = 0.0  # sample size behind the update
+    weight: float = 1.0
+    before_json: str = "{}"
+    after_json: str = "{}"
+    created: float = Field(default_factory=time.time)
+
+
+class PlaybookProposal(SQLModel, table=True):
+    id: str = Field(default_factory=_id, primary_key=True)
+    campaign_id: str = Field(default="", index=True)
+    role: str = ""
+    plain: str = ""  # "The Copywriter will open fitness ads with a question"
+    rule: str = ""  # the line added to the playbook
+    reason: str = ""
+    status: str = "pending"  # pending | approved | rejected
+    diff: str = ""
+    commit: str = ""
+    created: float = Field(default_factory=time.time)
+    decided: float | None = None
+
+
+class Rating(SQLModel, table=True):
+    """A blind A/B preference between two campaigns (§2.4, §9.2.8)."""
+
+    id: str = Field(default_factory=_id, primary_key=True)
+    experiment_id: str = Field(default="", index=True)
+    product: str = ""
+    left_id: str = ""
+    right_id: str = ""
+    chosen: str = ""  # campaign id, or "tie"
     created: float = Field(default_factory=time.time)
 
 

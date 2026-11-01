@@ -6,6 +6,7 @@ export const WORKSPACE_TABS = [
   'partners',
   'pr',
   'results',
+  'real',
   'compliance',
   'learnings',
   'export',

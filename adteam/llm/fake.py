@@ -146,6 +146,15 @@ def _messaging(c: _C) -> dict:
     }
 
 
+def _fake_learnings(c: _C) -> dict:
+    """Cite the retrieved learnings: the first is used, the others are left out with a reason."""
+    refs = c.get("learnings") or []
+    return {
+        "learnings_applied": [f"{r}: Used because it fits this audience and goal." for r in refs[:1]],
+        "learnings_rejected": [f"{r}: Left out because it does not fit this product." for r in refs[1:]],
+    }
+
+
 def _strategy(c: _C) -> dict:
     return {
         "insight": "People don't avoid better options because they don't care; they avoid them because switching feels like work.",
@@ -162,8 +171,7 @@ def _strategy(c: _C) -> dict:
             {"bucket": "emerging", "share": 0.2, "what": "Short-form video and creator content"},
             {"bucket": "experimental", "share": 0.1, "what": "New hooks and an untested channel"},
         ],
-        "learnings_applied": [],
-        "learnings_rejected": [],
+        **_fake_learnings(c),
         "rationale": "The strategy turns the effort barrier into the message: show how little it takes to switch.",
     }
 
@@ -185,6 +193,7 @@ def _concepts(c: _C) -> dict:
         "concepts": pool[: max(1, min(n, 3))],
         "chosen_index": 0,
         "choice_reason": "It is the most distinctive and the easiest to make well with a small budget.",
+        **_fake_learnings(c),
         "rationale": "Each territory attacks the effort barrier from a different angle; the first is the sharpest.",
     }
 
@@ -248,6 +257,9 @@ def _analysis(c: _C) -> dict:
         "risks": ["Click-through rate is the biggest unknown; the range is wide.", "Creative fatigue after week two if only one ad runs."],
         "next_steps": ["Approve the plan and prepare two more ad versions.", "After launch, import real results to calibrate the simulator."],
         "hypotheses": ["Ease-first hooks beat price-first hooks on short video (to test)."],
+        "playbook_proposals": [{"role": "copywriter", "plain": "The Copywriter will open short-video ads with a question.",
+                                "rule": "Open short-video ads with a question that names the viewer's effort barrier.",
+                                "reason": "Ease-first hooks are the main test for this audience."}],
         "rationale": "These are estimates from a simulation, not a forecast; real results will differ.",
     }
 

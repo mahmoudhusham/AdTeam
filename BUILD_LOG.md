@@ -9,7 +9,7 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 - [x] P2 App shell + GUI v1 (2026-10-31) → **demo stop: waiting for the human**
 - [x] P3 Full team (2026-10-31)
 - [~] P4 Simulator v2 (2026-11-01): built and tested; **open: `reports/validation.md` needs the Upworthy dataset (download not yet approved)**
-- [ ] P5 Learning loop + team experiment
+- [~] P5 Learning loop + team experiment (2026-11-01): built and tested; **open: the real-model lean11 vs full17 run (hours of CPU) and human blind ratings**
 - [ ] P6 Video
 - [ ] P7 Ship it → **final demo stop**
 
@@ -36,6 +36,10 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 | 2026-11-01 | P4: ranker uses the strategic-tier model, panel the worker tier; ranker multiplier is the geometric mean of the variants (plan rotates all evenly), the best-ranked variant is the upside used by mid-flight optimization | Keeps the bounded x0.7-1.4 effect honest. |
 | 2026-11-01 | P4: creators and organic reach are reported beside, not inside, paid totals; `all_in` adds them with creator fees | Free reach must not flatter paid CPA. |
 | 2026-11-01 | P4: total reach now de-duplicates across platforms; multi-country CPM is the equal-weight blend | Fixes two P1/P0 known issues. |
+| 2026-11-01 | P5: priors update as per-campaign *contributions* on the benchmark prior (`priors_learned.json`); a campaign counts for at most 2,000 Beta trials / 14 daily CPM observations (CPM: 4 pseudo-observations behind the prior mean, spread fixed) | One campaign is a noisy sample of a platform-wide rate; re-importing replaces, never double-counts; reset = delete the file. |
+| 2026-11-01 | P5: fake-LLM runs and demo don't write to the ledger/proposals (`ADTEAM_LEARN_FROM_FAKE=1` for tests); experiment runs use `learn=False` | The demo must not pollute a user's ledger; experiment runs must not learn from each other. |
+| 2026-11-01 | P5: the experiment's default only changes on a recommendation (>=6 decisive blind ratings, >=65% wins, Critic not >0.2 worse, not >1.5x slower); team.yaml is never edited automatically | Spec: change only if data supports it. |
+| 2026-11-01 | P5: hypotheses can be marked held up/didn't only after real results are imported for that campaign | Only real results may validate or refute. |
 
 ## Phase reports
 
@@ -229,3 +233,20 @@ The review fixes are done on the backend side: answering a decision after a paus
 - No "Open experiment tracker" button yet (needs the full mlflow package; P7).
 - Priors are still unverified vendor ranges.
 - An `adteam serve` process was already running and locks `adteam.exe`, so `uv sync` fails; mlflow-skinny and alembic were installed with `uv pip` and declared in `pyproject.toml`. Use `uv run --no-sync` until that process is stopped.
+
+### P5 Learning loop + team experiment - 2026-11-01
+**Built:**
+- **Ledger** (`learning/ledger.py`): SQLite table + `learnings.jsonl`; sim-sourced learnings can only be hypotheses, validated/refuted need real evidence (enforced in code, tested). Embedding retrieval behind a `VectorStore`.
+- **Retrieval:** top-5 learnings go into the Strategist and Creative Director prompts, which cite applied/rejected with reasons; stored per run and shown in the Learnings tab, report and `learnings_applied.md`.
+- **Real results:** CSV/XLSX import with column auto-detect and mapping screen, template download, calibration (sim P10-P90 vs real per platform: CTR, buy rate, CPM, CPA, ROAS), ranker hit check, measured learnings, Beta-Binomial/lognormal prior updates (`learning/bayes.py`), prior history table. CLI `adteam import-results`.
+- **Playbooks:** Analyst may propose up to 2 edits; Learnings page shows plain sentence + diff; approve edits `playbooks/*.md` and commits it to git.
+- **Experiment:** `adteam experiment` / GUI (Compare > Team experiment) run lean11 vs full17; `reports/team_experiment.md` with time, calls, tokens, retries, Critic score, sim P50 sanity check, blind wins and a recommendation rule.
+- **GUI:** Real results tab, Learnings library (filter, edit, retire, priors, proposals), Compare (side by side, blind A/B with reveal after choosing, experiment), live learnings count on Home.
+
+**Acceptance:** `pytest`: 125 passed (21 new in `tests/test_p5.py`: anti-circularity, second campaign cites applied+rejected, import updates priors and calibrates, re-import idempotent, Excel, playbook git commit, blind labels hidden, recommendation rule). E2E: new `tests/e2e/test_learning.py` (import, calibration, library, compare, experiment, blind) passes; the screenshot/no-horizontal-scroll check passes with the new screens. Frontend: lint clean, 34 Vitest, build OK.
+
+**Not done / known issues:**
+- `reports/team_experiment.md` currently comes from the **fake** LLM (labelled "pipeline check only"). The real run (2 products x 2 teams x 2 repeats, Speed, roughly 4-5 h of CPU) has not been run, and no human blind ratings exist yet. Run `uv run adteam experiment --llm ollama --preset speed --repeats 2`, then rate pairs in Compare and run `adteam experiment-report`.
+- Settings page is still a placeholder; the experiment wizard lives on Compare, and "Open experiment tracker" is P7.
+- Playbook proposals depend on the small model filling an optional field; none may appear on real runs.
+- The e2e `test_full_journey` failed twice under heavy memory load (setup redirect timed out) and passed on a quiet machine.

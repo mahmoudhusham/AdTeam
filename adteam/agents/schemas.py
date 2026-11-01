@@ -137,6 +137,8 @@ class Concepts(_Out):
     concepts: list[Concept] = Field(min_length=1, max_length=4)
     chosen_index: int = Field(ge=0, description="Index of the recommended concept.")
     choice_reason: str
+    learnings_applied: list[str] = Field(default_factory=list)
+    learnings_rejected: list[str] = Field(default_factory=list)
 
 
 # --- Copywriter ---------------------------------------------------------------
@@ -182,6 +184,13 @@ class MediaPlan(_Out):
 # --- Analyst ------------------------------------------------------------------
 
 
+class PlaybookEdit(BaseModel):
+    role: str = Field(description="Role id whose playbook should change, e.g. 'copywriter'.")
+    plain: str = Field(description="One plain sentence: 'The Copywriter will open fitness ads with a question'.")
+    rule: str = Field(description="The rule to add, one short imperative line.")
+    reason: str = ""
+
+
 class Analysis(_Out):
     headline: str = Field(description="One-sentence summary of the likely result, with ranges.")
     what_works: list[str] = Field(min_length=1, max_length=5)
@@ -189,6 +198,10 @@ class Analysis(_Out):
     next_steps: list[str] = Field(min_length=1, max_length=5)
     hypotheses: list[str] = Field(
         default_factory=list, description="Lessons to test. Simulated results never validate."
+    )
+    playbook_proposals: list[PlaybookEdit] = Field(
+        default_factory=list, max_length=2,
+        description="Optional edits to a role playbook. Leave empty unless a lesson clearly calls for one.",
     )
 
 

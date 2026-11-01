@@ -97,6 +97,13 @@ def d_concept(a: dict) -> str:
     )
 
 
+def learnings_note(ctx: RunContext) -> str:
+    from adteam.learning.service import digest
+
+    d = digest(ctx.learnings())
+    return f"\n\n{d}" if d else ""
+
+
 def rules(ctx: RunContext) -> str:
     p = ctx.product
     out = []
@@ -168,8 +175,10 @@ def strategist(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         Strategy,
         "Write the strategy: one sharp insight, a creative platform, funnel objectives, a KPI "
         "tree and a 70/20/10 budget split (proven/emerging/experimental, shares sum to 1).\n\n"
-        f"{d_brief(a)}\n\n{d_research(a)}\n\n{d_messaging(a)}{critic_feedback(state, 'critic_strategy')}",
+        f"{d_brief(a)}\n\n{d_research(a)}\n\n{d_messaging(a)}{learnings_note(ctx)}"
+        f"{critic_feedback(state, 'critic_strategy')}",
         message="The Strategist is finding the core insight",
+        context={"learnings": [x["ref"] for x in ctx.learnings()]},
     )
     outputs.write_strategy(ctx.campaign_dir, s)
     return {"strategy": s.model_dump()}
@@ -192,9 +201,9 @@ def creative_director(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         Concepts,
         f"Create {n} distinct creative concepts (territories) for the strategy, then pick the "
         f"best one (chosen_index, 0-based) and say why. {rules(ctx)}\n\n{d_strategy(a)}\n\n"
-        f"{d_messaging(a)}{feedback}{critic_feedback(state, 'critic_concepts')}",
+        f"{d_messaging(a)}{learnings_note(ctx)}{feedback}{critic_feedback(state, 'critic_concepts')}",
         message=f"The Creative Director is developing {n} creative concepts",
-        context={"n_concepts": n},
+        context={"n_concepts": n, "learnings": [x["ref"] for x in ctx.learnings()]},
     )
     if c.chosen_index >= len(c.concepts):
         c.chosen_index = 0
@@ -283,6 +292,8 @@ def analyst(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         Analysis,
         "Analyse the SIMULATED results below. They are estimates under assumptions, not a "
         "forecast; always give ranges. New lessons are hypotheses only.\n\n"
+        "Optionally propose up to 2 playbook edits (role, plain sentence, one-line rule) when a lesson "
+        "clearly calls for one; otherwise leave playbook_proposals empty.\n\n"
         f"{plain_summary(sim, ctx.product)}\n\n{d_strategy(a)}\n\n{d_concept(a)}",
         message="The Analyst is reading the simulated results",
         context={"headline_hint": _headline_hint(sim, ctx)},
@@ -580,18 +591,15 @@ def compliance(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
 
 
 def retrospective(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
-    """P3: record which learnings were applied (none exist before P5) and the new hypotheses.
+    """Record what the team applied or rejected, and what the simulation suggests testing next.
 
-    Simulation can only ever produce hypotheses (anti-circularity, §5). TODO(P5): ledger.
+    Simulation can only ever produce hypotheses (anti-circularity, §5).
     """
-    a = state["artifacts"]
-    s = a.get("strategy") or {}
-    hyps = (a.get("analysis") or {}).get("hypotheses", [])
-    outputs.write_learnings_applied(ctx.campaign_dir, s.get("learnings_applied", []),
-                                    s.get("learnings_rejected", []), hyps)
-    return {"learnings": {"applied": s.get("learnings_applied", []),
-                          "rejected": s.get("learnings_rejected", []),
-                          "hypotheses": [{"statement": h, "source": "sim", "status": "hypothesis"} for h in hyps]}}
+    from adteam.learning.service import record_campaign
+
+    lr = record_campaign(ctx, state["artifacts"])
+    outputs.write_learnings_applied(ctx.campaign_dir, lr["applied"], lr["rejected"], lr["hypotheses"])
+    return {"learnings": lr}
 
 
 HANDLERS: dict[str, Handler] = {

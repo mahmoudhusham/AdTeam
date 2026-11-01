@@ -53,6 +53,7 @@ class RunContext:
     backend: str | None = None  # "fake" forces the fake LLM
     mode: Mode = "autopilot"
     emit: Emitter = _noop
+    learn: bool = True  # False for team-experiment runs: no retrieval, nothing written to the ledger
     usage: Usage = field(default_factory=Usage)
     _llms: dict[str, LLM] = field(default_factory=dict)
 
@@ -66,6 +67,12 @@ class RunContext:
                 self.settings, tier, backend=self.backend, preset=self.preset, usage=self.usage
             )
         return self._llms[tier]
+
+    def learnings(self) -> list[dict]:
+        """Learnings retrieved for this campaign (same list for the whole run, also after a resume)."""
+        from adteam.learning.service import retrieved_for
+
+        return retrieved_for(self)
 
     def say(self, agent: AgentSpec | str, status: Status, message: str, **kw: Any) -> None:
         aid = agent if isinstance(agent, str) else agent.id

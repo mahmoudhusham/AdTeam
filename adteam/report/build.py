@@ -263,7 +263,10 @@ def build_html(product, a: dict, charts: list[Path]) -> str:
     parts.append("<h2>Analysis (Analyst)</h2><h3>What should work</h3>" + _ul(an.get("what_works"))
                  + "<h3>Risks</h3>" + _ul(an.get("risks")) + "<h3>Next steps</h3>" + _ul(an.get("next_steps")))
     lr = a.get("learnings") or {}
-    parts.append("<h2>Learnings (Retrospective)</h2><h3>Applied</h3>" + _ul(lr.get("applied"))
+    from adteam.outputs import _learning_lines
+
+    parts.append("<h2>Learnings (Retrospective)</h2><h3>Applied</h3>" + _ul(_learning_lines(lr.get("applied") or []))
+                 + "<h3>Considered and not used</h3>" + _ul(_learning_lines(lr.get("rejected") or []))
                  + "<h3>New hypotheses (not validated: simulations never prove anything)</h3>"
                  + _ul([h["statement"] for h in lr.get("hypotheses", [])]))
     rats = [("Account Director", b), ("Planner", r), ("Strategist", s), ("Creative Director", c),

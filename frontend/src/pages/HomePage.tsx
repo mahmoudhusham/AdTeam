@@ -24,6 +24,7 @@ export function HomePage() {
   const qc = useQueryClient();
   const toast = useToast();
   const sys = useSystem();
+  const learnCount = useQuery({ queryKey: ['learnings', 'count'], queryFn: api.learningsCount });
   const list = useQuery({
     queryKey: keys.campaigns,
     queryFn: api.campaigns,
@@ -167,7 +168,7 @@ export function HomePage() {
               </h2>
             </Tooltip>
             <p data-testid="learnings-count" className="mt-1 text-3xl font-semibold text-text">
-              0
+              {learnCount.data?.count ?? 0}
             </p>
             <p className="mt-1 text-xs leading-relaxed text-muted">{t('home.learningsHint')}</p>
           </Card>

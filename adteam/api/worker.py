@@ -172,6 +172,7 @@ def run_job(job: Job) -> None:
         backend=camp.backend,
         mode=camp.mode,  # type: ignore[arg-type]
         emit=emit,
+        learn=not camp.experiment_id,  # experiment runs must not learn from each other
     )
     cp = open_checkpointer(settings.checkpoint_path)
     try:

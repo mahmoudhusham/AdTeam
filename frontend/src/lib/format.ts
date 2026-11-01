@@ -13,6 +13,8 @@ export const METRIC_KINDS: Record<string, NumKind> = {
   revenue: 'money',
   roas: 'ratio',
   ctr: 'pct',
+  cvr: 'pct',
+  cpm: 'money',
   frequency: 'ratio',
 };
 

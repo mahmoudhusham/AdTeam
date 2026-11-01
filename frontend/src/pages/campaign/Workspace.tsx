@@ -14,6 +14,7 @@ import { OverviewTab } from './OverviewTab';
 import { PartnersTab } from './PartnersTab';
 import { PlanTab } from './PlanTab';
 import { PrTab } from './PrTab';
+import { RealResultsTab } from './RealResultsTab';
 import { ResultsTab } from './ResultsTab';
 import { StrategyTab } from './StrategyTab';
 import { WORKSPACE_TABS, type WorkspaceTab } from './tabs';
@@ -94,6 +95,9 @@ export function Workspace({ campaign, tab }: { campaign: CampaignDetail; tab: Wo
               </Tabs.Content>
               <Tabs.Content value="results" className="outline-none">
                 <ResultsTab campaign={campaign} arts={arts.data} />
+              </Tabs.Content>
+              <Tabs.Content value="real" className="outline-none">
+                <RealResultsTab campaign={campaign} />
               </Tabs.Content>
               <Tabs.Content value="compliance" className="outline-none">
                 <ComplianceTab campaign={campaign} arts={arts.data} />

@@ -2,6 +2,14 @@
 // sessionStorage, and is removed from the address bar.
 import type {
   AssetStatus,
+  CompareCampaign,
+  ExperimentReport,
+  ExperimentStatus,
+  LearnedPrior,
+  LedgerItem,
+  PlaybookProposal,
+  RealPreview,
+  RealState,
   ComplianceTicks,
   JobStatus,
   Artifacts,
@@ -133,7 +141,72 @@ export const api = {
   whatIf: (id: string, body: { shares?: Record<string, number>; budget?: number; days?: number }) =>
     req<SimSummary>('POST', `/api/campaigns/${id}/whatif`, body),
   job: (id: string, jobId: string) => req<JobStatus>('GET', `/api/campaigns/${id}/jobs/${jobId}`),
+
+  // learning loop (P5)
+  learnings: (p: { status?: string; source?: string; q?: string } = {}) => {
+    const qs = new URLSearchParams(Object.entries(p).filter(([, v]) => v) as [string, string][]);
+    return req<{ items: LedgerItem[]; count: number }>('GET', `/api/learnings?${qs}`);
+  },
+  learningsCount: () => req<{ count: number }>('GET', '/api/learnings/count'),
+  editLearning: (id: string, body: { statement?: string; retire?: boolean }) =>
+    req<LedgerItem>('PUT', `/api/learnings/${id}`, body),
+  resolveLearning: (id: string, body: { campaign_id: string; outcome: string }) =>
+    req('POST', `/api/learnings/${id}/resolve`, body),
+  realState: (id: string) => req<RealState>('GET', `/api/campaigns/${id}/real-results`),
+  realUpload: (id: string, file: File) =>
+    rawPut<RealPreview>(`/api/campaigns/${id}/real-results/upload`, file),
+  realImport: (id: string, mapping: Record<string, string | null>) =>
+    req<RealState>('POST', `/api/campaigns/${id}/real-results`, { mapping }),
+  priors: () => req<{ learned: LearnedPrior[]; updates: number }>('GET', '/api/priors'),
+  resetPriors: () => req('POST', '/api/priors/reset'),
+  proposals: () => req<{ items: PlaybookProposal[] }>('GET', '/api/playbook-proposals'),
+  decideProposal: (id: string, action: 'approve' | 'reject') =>
+    req<PlaybookProposal>('POST', `/api/playbook-proposals/${id}/${action}`),
+  allCampaigns: () => req<Campaign[]>('GET', '/api/campaigns?all=1'),
+  compare: (ids: string[]) =>
+    req<{ campaigns: CompareCampaign[] }>('GET', `/api/compare?ids=${ids.join(',')}`),
+  blindPair: () =>
+    req<{
+      pair: { left: CompareCampaign; right: CompareCampaign } | null;
+      remaining: number;
+      rated: number;
+    }>('GET', '/api/blind/pair'),
+  blindRate: (body: { left_id: string; right_id: string; chosen: string }) =>
+    req<{ ok: boolean; reveal: Record<string, string>; remaining: number }>(
+      'POST',
+      '/api/blind/rate',
+      body,
+    ),
+  experiments: () => req<{ items: ExperimentStatus[] }>('GET', '/api/experiments'),
+  startExperiment: (body: { preset: string; repeats: number; backend?: string }) =>
+    req<ExperimentStatus>('POST', '/api/experiments', body),
+  experimentReport: () => req<ExperimentReport>('GET', '/api/experiments/report'),
 };
+
+/** PUT a file as the raw request body (the API reads its name from X-Filename). */
+async function rawPut<T>(path: string, file: File): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'X-Filename': encodeURIComponent(file.name) },
+      body: file,
+    });
+  } catch {
+    throw new ApiError(0, plainT('errors.unreachable'));
+  }
+  if (!res.ok) {
+    let msg = plainT('errors.generic');
+    try {
+      const j = await res.json();
+      if (typeof (j.detail ?? j.error) === 'string') msg = j.detail ?? j.error;
+    } catch {
+      /* not json */
+    }
+    throw new ApiError(res.status, msg);
+  }
+  return (await res.json()) as T;
+}
 
 /** URL of a file inside the campaign folder (GET /api/campaigns/:id/file?path=...). */
 export function fileUrl(id: string, relPath: string): string {

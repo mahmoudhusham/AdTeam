@@ -22,6 +22,9 @@ uv run ruff check .
 uv run adteam run examples/glowbrew.yaml --llm fake    # whole pipeline in seconds
 uv run adteam run examples/glowbrew.yaml --llm ollama --preset balanced
 uv run adteam team --preset full17                     # show role -> agent grouping
+uv run adteam import-results <campaign-id> results.csv # real results -> calibration, priors, learnings
+uv run adteam experiment --llm fake --repeats 1        # lean11 vs full17 -> reports/team_experiment.md
+uv run adteam experiment-report                        # rebuild that report from runs + blind ratings
 uv run python desktop/launch.py                        # the app in its own window (dev)
 uv run adteam serve --open-browser                     # API + worker, opens the browser
 
@@ -66,6 +69,17 @@ Fake-LLM GUI for manual poking: set `ADTEAM_STRATEGIC__PROVIDER=fake`, `ADTEAM_W
   a crash, using the SQLite checkpointer at `<appdata>/checkpoints.db`.
 - `adteam/sim/`: `priors.py` (P10/P90 -> lognormal/Beta), `montecarlo.py` (vectorised delivery
   model, summaries, one-at-a-time sensitivity), `step.py` (graph step), `summary.py` (plain words).
+- `adteam/learning/` (P5): `ledger.py` (Learning table + `learnings.jsonl` mirror + `VectorStore`
+  retrieval; **the anti-circularity rule is enforced here**: sim -> hypothesis only, validated/refuted
+  need real evidence), `service.py` (retrieval at campaign start into `_state/learnings_retrieved.json`,
+  `record_campaign` in the Retrospective, `run_import`), `calibration.py` (CSV/XLSX read, column
+  auto-detect, sim-vs-real checks, ranker check, measured learnings), `bayes.py` (Beta-Binomial /
+  lognormal updates stored as per-campaign *contributions* in `<appdata>/priors_learned.json`;
+  `load_priors()` overlays them; only `update_from_real` writes it), `playbooks.py` (Analyst proposals ->
+  approve -> edit `playbooks/*.md` + git commit). `adteam/experiment.py`: team experiment (runs are
+  normal autopilot campaigns with `experiment_id`, hidden from Home, `learn=False`) + report.
+  API in `adteam/api/learning_api.py`. Fake-LLM runs don't write to the ledger unless
+  `ADTEAM_LEARN_FROM_FAKE=1` (tests/e2e), so the demo can't pollute a user's ledger.
 - `adteam/report/markdown.py`: report.md. `adteam/outputs.py`: every §11 file writer.
 - `adteam/storage/`: SQLModel tables Campaign, Job, Event, Decision (WAL mode).
 - `adteam/api/`: `server.py` (FastAPI on 127.0.0.1:random port; `auth.py` pure-ASGI middleware

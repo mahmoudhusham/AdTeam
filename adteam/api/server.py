@@ -155,10 +155,10 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     # --- campaigns ---------------------------------------------------------
 
     @app.get("/api/campaigns")
-    def list_campaigns():
+    def list_campaigns(all: bool = False):
         with db() as ss:
             rows = ss.exec(select(Campaign).order_by(col(Campaign.updated).desc())).all()
-            return [_camp_out(c) for c in rows]
+            return [_camp_out(c) for c in rows if all or not c.experiment_id]
 
     @app.post("/api/campaigns")
     def create_campaign(body: dict = Body(default={})):
@@ -450,6 +450,9 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     from adteam.api.workspace import router as workspace_router
 
     app.include_router(workspace_router)
+    from adteam.api.learning_api import router as learning_router
+
+    app.include_router(learning_router)
 
     # --- static frontend -----------------------------------------------------
 
@@ -512,6 +515,7 @@ def _camp_out(c: Campaign) -> dict:
         "id": c.id, "name": c.name, "status": c.status, "mode": c.mode, "preset": c.preset,
         "team_preset": c.team_preset, "is_demo": c.is_demo, "headline": c.headline,
         "created": c.created, "updated": c.updated, "product": c.product, "folder": c.folder,
+        "experiment_id": c.experiment_id,
     }
 
 

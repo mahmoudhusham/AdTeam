@@ -38,6 +38,7 @@ export interface Campaign {
   updated: number;
   product: Product;
   folder: string;
+  experiment_id?: string;
 }
 
 export interface Job {
@@ -460,10 +461,148 @@ export interface Compliance {
 export type ComplianceTicks = Record<string, { ticked: boolean; at?: number; note?: string }>;
 export type AssetStatus = Record<string, 'approved' | 'rejected'>;
 
+export type LearningStatus = 'hypothesis' | 'validated' | 'refuted' | 'retired';
+
+/** One applied/rejected learning, as the Retrospective now records it. */
+export interface LearningRef {
+  ref?: string;
+  id?: string;
+  statement: string;
+  why: string;
+  status?: LearningStatus;
+}
+
 export interface Learnings {
   applied: unknown[];
   rejected: unknown[];
-  hypotheses: { statement: string; source: string; status: string }[];
+  hypotheses: { statement: string; source: string; status: string; id?: string | null }[];
+  retrieved?: number;
+}
+
+export interface LedgerEvidence {
+  campaign_id?: string;
+  kind: 'sim' | 'real';
+  note?: string;
+  auto?: boolean;
+  metrics?: Record<string, unknown>;
+}
+
+export interface LedgerItem {
+  id: string;
+  statement: string;
+  scope: Record<string, string>;
+  evidence: LedgerEvidence[];
+  source: 'sim' | 'real';
+  confidence: number;
+  status: LearningStatus;
+  created: number;
+  updated: number;
+}
+
+export interface PlaybookProposal {
+  id: string;
+  campaign_id: string;
+  role: string;
+  plain: string;
+  rule: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  diff: string;
+  commit: string;
+  created: number;
+  decided: number | null;
+}
+
+export interface LearnedPrior {
+  platform: string;
+  metric: string;
+  campaigns: number;
+  benchmark: { p10: number; p90: number };
+  learned: { p10: number; p90: number };
+}
+
+export interface RealPreview {
+  filename: string;
+  headers: string[];
+  mapping: Record<string, string | null>;
+  rows: number;
+  preview: string[][];
+  missing: string[];
+}
+
+export interface CalCheck {
+  platform: string;
+  metric: string;
+  label: string;
+  real: number;
+  sim: { p10: number; p50: number; p90: number };
+  error_pct: number | null;
+  in_range: boolean;
+  verdict: 'inside' | 'above' | 'below';
+}
+
+export interface RealState {
+  imported: boolean;
+  rows?: number;
+  warnings?: string[];
+  comparison?: { checks: CalCheck[]; inside: number; total: number; plain: string };
+  ranker?: { platform: string; hit: boolean; ads: number }[];
+  prior_changes?: {
+    platform: string;
+    metric: string;
+    n: number;
+    before: { p10: number; p90: number };
+    after: { p10: number; p90: number };
+  }[];
+  learnings?: LedgerItem[];
+  demo_note?: string;
+  hypotheses: LedgerItem[];
+  is_demo?: boolean;
+}
+
+export interface CompareCampaign {
+  id: string;
+  name: string;
+  headline: string;
+  budget: { amount: number; currency: string };
+  platforms: { platform: string; share: number }[];
+  concept: { title: string; idea: string; headline: string };
+  insight: string;
+  lead_ad: { platform: string; hook: string; headline: string; text: string };
+  ads: number;
+  kpis: Record<string, Range>;
+  critic: number | null;
+  team_preset?: string;
+  preset?: string;
+}
+
+export interface ExperimentStatus {
+  id: string;
+  total: number;
+  done: number;
+  finished: boolean;
+  by_status: Record<string, number>;
+  created: number;
+}
+
+export interface TeamStats {
+  runs: number;
+  minutes: number | null;
+  calls: number | null;
+  retries: number | null;
+  critic: number | null;
+  sim_p50: number | null;
+  wins: number;
+  compared: number;
+}
+
+export interface ExperimentReport {
+  markdown: string;
+  teams: Record<string, TeamStats>;
+  recommendation: { verdict: 'keep' | 'switch'; text: string; decisive: number; needed: number };
+  runs: number;
+  ratings: number;
+  pipeline_check_only: boolean;
 }
 
 export interface SensitivityRow {

@@ -6,7 +6,7 @@ fitted distribution has (very nearly) the stated 10th and 90th percentiles.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -94,6 +94,7 @@ class Priors:
     audience: Dist
     seasonality: list[dict]
     raw: dict
+    learned: dict = field(default_factory=dict)  # contributions from imported real results
 
     def platform(self, name: str) -> PlatformPriors:
         return self.platforms.get(name) or self.platforms["meta"]
@@ -122,8 +123,17 @@ def benchmarks_path() -> Path:
     return project_root() / "data" / "benchmarks.yaml"
 
 
-def load_priors(path: Path | None = None) -> Priors:
+def load_priors(path: Path | None = None, *, learned: dict | None = None) -> Priors:
+    """Benchmarks, plus (for the default file only) updates learned from imported real results.
+
+    Simulations never write to the learned file (§5 anti-circularity); see ``learning/bayes.py``.
+    """
     raw = yaml.safe_load((path or benchmarks_path()).read_text(encoding="utf-8"))
+    if learned is None and path is None:
+        from adteam.learning.bayes import load_learned
+
+        learned = load_learned()
+    learned = learned or {}
     plats = {}
     for name, p in raw["platforms"].items():
         plats[name] = PlatformPriors(
@@ -133,6 +143,10 @@ def load_priors(path: Path | None = None) -> Priors:
             sources=p.get("sources", []),
             **{m: beta(float(p[m]["p10"]), float(p[m]["p90"])) for m in RATE_METRICS},
         )
+    if learned:
+        from adteam.learning.bayes import apply_learned
+
+        apply_learned(plats, learned)
     aud = raw["addressable_audience"]
     return Priors(
         platforms=plats,
@@ -141,4 +155,5 @@ def load_priors(path: Path | None = None) -> Priors:
         audience=lognormal(aud["p10"], aud["p90"]),
         seasonality=raw.get("seasonality", []),
         raw=raw,
+        learned=learned,
     )

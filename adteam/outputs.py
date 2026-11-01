@@ -377,17 +377,29 @@ Brand voice OK: {'yes' if rv.get('brand_voice_ok') else 'no'}
 """)
 
 
-def write_learnings_applied(d: Path, applied: list[str], rejected: list[str], hyps: list[str]) -> None:
+def _learning_lines(items: list) -> list[str]:
+    out = []
+    for x in items:
+        if isinstance(x, dict):
+            tag = f" [{x['status']}]" if x.get("status") else ""
+            out.append(f"{x.get('statement', '')}{tag}" + (f": {x['why']}" if x.get("why") else ""))
+        else:
+            out.append(str(x))
+    return out
+
+
+def write_learnings_applied(d: Path, applied: list, rejected: list, hyps: list) -> None:
+    hyp_text = [h["statement"] if isinstance(h, dict) else str(h) for h in hyps]
     _w(d / "learnings_applied.md", f"""# Learnings
 
 ## Applied from earlier campaigns
-{_bullets(applied) if applied else '- None yet. Lessons build up as you run campaigns and import real results.'}
+{_bullets(_learning_lines(applied)) if applied else '- None yet. Lessons build up as you run campaigns and import real results.'}
 
 ## Considered and rejected
-{_bullets(rejected) if rejected else '- None.'}
+{_bullets(_learning_lines(rejected)) if rejected else '- None.'}
 
 ## New hypotheses from this campaign (to test; not validated)
 Simulated results never count as proof. These stay hypotheses until real results are imported.
 
-{_bullets(hyps)}
+{_bullets(hyp_text)}
 """)

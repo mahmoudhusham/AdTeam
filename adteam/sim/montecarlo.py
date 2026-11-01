@@ -205,6 +205,8 @@ def _metrics(spend, imp, reach, clicks, conv, price) -> dict[str, dict[str, floa
         freq = np.where(reach > 0, imp / reach, 0.0)
         cpa = np.where(conv > 0, spend / conv, np.nan)
         ctr = np.where(imp > 0, clicks / imp, 0.0)
+        cpm = np.where(imp > 0, spend / imp * 1000.0, np.nan)
+        cvr = np.where(clicks > 0, conv / clicks, np.nan)
     m = {
         "spend": pct(spend),
         "impressions": pct(imp),
@@ -212,6 +214,8 @@ def _metrics(spend, imp, reach, clicks, conv, price) -> dict[str, dict[str, floa
         "frequency": pct(freq),
         "clicks": pct(clicks),
         "ctr": pct(ctr),
+        "cpm": pct(cpm[~np.isnan(cpm)]) if np.any(~np.isnan(cpm)) else None,
+        "cvr": pct(cvr[~np.isnan(cvr)]) if np.any(~np.isnan(cvr)) else None,
         "conversions": pct(conv),
         "cpa": pct(cpa[~np.isnan(cpa)]) if np.any(~np.isnan(cpa)) else None,
     }

@@ -24,6 +24,8 @@ export function Layout() {
   const { t } = useTranslation();
   const nav = [
     { to: '/', label: t('nav.home'), end: true },
+    { to: '/learnings', label: t('nav.learnings') },
+    { to: '/compare', label: t('nav.compare') },
     { to: '/glossary', label: t('nav.glossary') },
     { to: '/help', label: t('nav.help') },
     { to: '/settings', label: t('nav.settings') },
