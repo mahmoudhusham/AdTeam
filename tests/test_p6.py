@@ -67,12 +67,12 @@ def test_render_captions_only_three_formats(settings, glowbrew, sb, tmp_path):
 def test_render_with_voice_syncs_scenes_to_audio(settings, glowbrew, sb, tmp_path, monkeypatch):
     lens = {}
 
-    def fake_synth(_st, text, _lang, speed=1.0):
+    def fake_synth(_st, text, _lang, speed=1.0, engine=None):
         n = int(tts.SR * (0.3 + 0.35 * len(text.split())) / speed)
         lens[text] = n / tts.SR
         return tts.Voiceover(np.sin(np.arange(n) / 9).astype(np.float32) * 0.3, n / tts.SR)
 
-    monkeypatch.setattr(tts, "available", lambda *_: True)
+    monkeypatch.setattr(tts, "engine_for", lambda *_: "kokoro")
     monkeypatch.setattr(tts, "synth", fake_synth)
     m = render_video(settings, tmp_path, glowbrew, sb)
     assert m["voice_mode"] == "kokoro" and (tmp_path / m["voiceover"]).exists()
@@ -82,10 +82,12 @@ def test_render_with_voice_syncs_scenes_to_audio(settings, glowbrew, sb, tmp_pat
         assert st["cues"][0][0] >= st["start"] and st["cues"][-1][1] <= st["start"] + st["duration"] + 0.01
 
 
-def test_arabic_has_no_local_voice_and_rtl_text_is_shaped(settings, glowbrew, sb, tmp_path):
+def test_arabic_without_piper_voice_is_captions_only_and_rtl_text_is_shaped(settings, glowbrew, sb, tmp_path):
     p = glowbrew.model_copy(update={"languages": ["ar"]})
     m = render_video(settings, tmp_path, p, {**sb, "scenes": [{**s, "voiceover": "قهوة باردة في البيت"} for s in sb["scenes"]]})
-    assert m["voice_mode"] == "captions_only_language"
+    assert m["voice_mode"] == "captions_only_no_voice"  # Kokoro has no Arabic; the Piper add-on isn't installed
+    q = glowbrew.model_copy(update={"languages": ["ja"]})
+    assert render_video(settings, tmp_path / "ja", q, sb)["voice_mode"] == "captions_only_language"
     ar = "قهوة باردة"
     assert F.is_rtl(ar) and F.visual_line(ar) != ar  # reshaped + reordered for Pillow
     assert F.text_block(ar, 40, 400) is not None

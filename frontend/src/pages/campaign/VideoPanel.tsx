@@ -49,14 +49,17 @@ function useJob(campaignId: string, onDone: () => void) {
   return { busy: Boolean(jobId), start: setJobId };
 }
 
-function AddOnDownload({
+export function AddOnDownload({
   name,
   sizeMb,
   onDone,
+  label,
 }: {
-  name: 'voice' | 'sketch';
+  /** Add-on key: voice, sketch, or piper-<language>. */
+  name: string;
   sizeMb: number;
   onDone: () => void;
+  label?: string;
 }) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -90,7 +93,7 @@ function AddOnDownload({
       <div className="flex min-w-48 flex-col gap-1">
         <Progress
           value={pct}
-          label={t(`video.addon.${name}.title`)}
+          label={label ?? t(`video.addon.${name as 'voice' | 'sketch'}.title`)}
           testId={`addon-${name}-progress`}
         />
         <span className="text-xs text-muted tabular-nums">{Math.round(pct)}%</span>
@@ -160,11 +163,17 @@ export function VideoPanel({
   const busy = job.busy || again.isPending;
   const m = models.data;
   const voiceNote =
-    video?.voice_mode === 'kokoro'
+    video?.voice_mode === 'kokoro' || video?.voice_mode === 'piper'
       ? t('video.voiceLocal')
-      : video?.voice_mode === 'captions_only_language'
-        ? t('video.voiceNoLanguage')
-        : t('video.voiceNone');
+      : video?.voice_mode === 'cloud'
+        ? t('video.voiceCloud')
+        : video?.voice_mode === 'captions_only_language'
+          ? t('video.voiceNoLanguage')
+          : t('video.voiceNone');
+  // Piper fallback voice (e.g. Arabic) for this campaign's language, if one exists and isn't installed.
+  const lang = (campaign.product?.languages?.[0] ?? 'en').toLowerCase().split('-')[0];
+  const piper = m?.piper?.[lang];
+  const offerPiper = Boolean(piper && !piper.installed && (lang !== 'en' || !m?.voice.installed));
   const dl = (path: string, name: string) =>
     void download(fileUrl(id, path), name).catch((e) =>
       toast(errorText(e, t('export.failed')), 'danger'),
@@ -359,6 +368,24 @@ export function VideoPanel({
                 />
               </div>
             ))}
+        </div>
+      )}
+      {offerPiper && piper && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3 text-sm"
+          data-testid="video-piper"
+        >
+          <div className="max-w-xl">
+            <p className="font-medium">{t('video.piperTitle')}</p>
+            <p className="text-xs text-muted">{t('video.piperBody')}</p>
+            <p className="text-xs text-muted">{t('video.licence', { l: piper.licence })}</p>
+          </div>
+          <AddOnDownload
+            name={piper.key}
+            label={t('video.piperTitle')}
+            sizeMb={piper.size_mb}
+            onDone={() => void models.refetch()}
+          />
         </div>
       )}
       {m?.voice.installed && (

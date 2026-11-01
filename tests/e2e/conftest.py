@@ -79,7 +79,8 @@ def mock_ollama():
 
 @pytest.fixture(scope="session")
 def app_url(tmp_path_factory, mock_ollama):
-    if not (ROOT / "frontend" / "dist" / "index.html").exists():
+    exe = os.environ.get("ADTEAM_E2E_EXE")  # the installed AdTeam.exe (scripts/installed_smoke.py)
+    if not exe and not (ROOT / "frontend" / "dist" / "index.html").exists():
         pytest.skip("Frontend not built (run the frontend build first).")
     tmp = tmp_path_factory.mktemp("e2e")
     port = _free_port()
@@ -92,14 +93,17 @@ def app_url(tmp_path_factory, mock_ollama):
         "ADTEAM_OLLAMA_URL": mock_ollama,
         "ADTEAM_FAKE_DELAY": "0.25",
         "ADTEAM_VIDEO__QUALITY": "preview",
+        "ADTEAM_NOTIFICATIONS": "false",
+        "ADTEAM_OLLAMA_INSTALLER_LAUNCH": "false",
         "ADTEAM_LEARN_FROM_FAKE": "1",  # lets the fake team fill the ledger so the learning screens have content
         "PYTHONUNBUFFERED": "1",
     }
     code = f"from adteam.api.server import serve; serve(port={port}, token={TOKEN!r})"
-    proc = subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, env=env,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    cmd = ([exe, "--serve-only", "--port", str(port), "--token", TOKEN] if exe
+           else [sys.executable, "-c", code])
+    proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     base = f"http://127.0.0.1:{port}"
-    for _ in range(200):
+    for _ in range(900 if exe else 300):
         try:
             if httpx.get(f"{base}/api/health", headers={"Authorization": f"Bearer {TOKEN}"}, timeout=1).status_code == 200:
                 break
@@ -108,6 +112,8 @@ def app_url(tmp_path_factory, mock_ollama):
         if proc.poll() is not None:
             raise RuntimeError(proc.stdout.read().decode(errors="replace"))
         time.sleep(0.1)
+    else:
+        raise RuntimeError("AdTeam did not start in time")
     yield base
     proc.terminate()
     try:

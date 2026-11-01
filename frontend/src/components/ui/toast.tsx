@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const push = useCallback((text: string, tone: ToastTone = 'info') => {
     const id = next.current++;
-    setItems((xs) => [...xs.slice(-2), { id, text, tone }]);
+    setItems((xs) => [...xs.filter((x) => x.text !== text).slice(-2), { id, text, tone }]);
     window.setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), TOAST_MS);
   }, []);
   const value = useMemo(() => push, [push]);

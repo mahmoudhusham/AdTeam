@@ -262,7 +262,7 @@ function Experiment() {
   const r = rep.data;
   return (
     <div className="flex flex-col gap-6">
-      <Section title={t('experiment.runTitle')} testId="experiment-start">
+      <Section title={t('experiment.runTitle')} testId="experiment-start" id="experiment">
         <p className="mb-4 text-sm leading-relaxed text-muted">{t('experiment.runBody')}</p>
         <div className="flex flex-wrap items-end gap-4">
           <label className="flex flex-col gap-1 text-sm">

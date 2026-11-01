@@ -86,11 +86,58 @@ export interface Preset {
   n_concepts: number;
 }
 
+export interface TierSetting {
+  provider: 'ollama' | 'anthropic' | 'openai_compatible' | 'fake';
+  model: string;
+  base_url: string | null;
+}
+
+export interface CloudKey {
+  set: boolean;
+  saved: boolean;
+  what: string;
+}
+
+export interface CustomAgent {
+  title: string;
+  roles: string[];
+  tier: 'strategic' | 'worker';
+  avatar?: string;
+}
+
 export interface Settings {
   preset: string;
   campaigns_dir: string;
   max_spend_usd?: number;
   app_data_dir?: string;
+  team_preset?: 'lean11' | 'full17' | 'custom';
+  custom_team?: Record<string, CustomAgent> | null;
+  spent_usd?: number;
+  strategic?: TierSetting;
+  worker?: TierSetting;
+  strategic_override?: boolean;
+  worker_override?: boolean;
+  notifications?: boolean;
+  video?: {
+    quality: 'standard' | 'draft' | 'preview';
+    formats: string[];
+    voice: boolean;
+    sketches: boolean;
+    cloud_voice: boolean;
+  };
+  cloud_voice_usd_per_ad?: number;
+  prices?: Record<string, string | number>;
+  keys?: Record<string, CloudKey>;
+}
+
+export interface TrackerRun {
+  run_id: string;
+  name: string;
+  start: number;
+  status: string;
+  params: Record<string, string>;
+  tags: Record<string, string>;
+  metrics: Record<string, number>;
 }
 
 /** One message from GET /api/ollama/pull (Server-Sent Events, JSON data). */
@@ -632,7 +679,7 @@ export interface VideoArtifact {
   videos?: { format: VideoFormat; path: string; thumb: string; width: number; height: number }[];
   captions?: string;
   voiceover?: string | null;
-  voice_mode?: 'kokoro' | 'captions_only_language' | 'captions_only_no_voice';
+  voice_mode?: 'kokoro' | 'piper' | 'cloud' | 'captions_only_language' | 'captions_only_no_voice';
   language?: string;
   visuals?: string[];
   sketch?: boolean;
@@ -653,6 +700,7 @@ export interface VideoAddOn {
 export interface VideoModels {
   voice: VideoAddOn;
   sketch: VideoAddOn;
+  piper?: Record<string, VideoAddOn & { key: string }>;
   spent_usd: number;
   spend_limit_usd: number;
 }

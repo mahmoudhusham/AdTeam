@@ -16,6 +16,8 @@ def isolated_dirs(tmp_path, monkeypatch):
     monkeypatch.setenv("ADTEAM_CAMPAIGNS_DIR", str(tmp_path / "campaigns"))
     monkeypatch.delenv("ADTEAM_FAKE_DELAY", raising=False)
     monkeypatch.setenv("ADTEAM_VIDEO__QUALITY", "preview")  # tiny videos keep the suite fast
+    monkeypatch.setenv("ADTEAM_NOTIFICATIONS", "false")  # never pop real Windows toasts from tests
+    monkeypatch.setenv("ADTEAM_OLLAMA_INSTALLER_LAUNCH", "false")
     from adteam.config import get_settings
 
     get_settings.cache_clear()

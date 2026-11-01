@@ -31,6 +31,12 @@ def test_full_journey(page: Page, app_url: str):
     expect(page.get_by_test_id("setup-models-ok")).to_be_visible(timeout=T)
     shot(page, "04_setup_models")
     page.get_by_test_id("setup-next").click()
+    expect(page.get_by_test_id("addon-voice-get")).to_be_visible(timeout=T)  # voice check (add-on not installed here)
+    shot(page, "04a_setup_voice")
+    page.get_by_test_id("setup-next").click()
+    expect(page.get_by_test_id("setup-key-FAL_KEY")).to_be_visible(timeout=T)
+    shot(page, "04a_setup_keys")
+    page.get_by_test_id("setup-next").click()
     shot(page, "04b_setup_done")
     page.get_by_test_id("setup-finish").click()  # "Start my first campaign" opens the wizard
 
@@ -203,6 +209,9 @@ SCREENS = [
     ("glossary", "/glossary"),
     ("learnings_library", "/learnings"),
     ("compare", "/compare"),
+    ("settings", "/settings"),
+    ("help", "/help"),
+    ("tracker", "/settings/tracker"),
 ]
 
 

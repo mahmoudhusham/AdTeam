@@ -44,22 +44,23 @@ def _save_wav(path: Path, audio: np.ndarray) -> None:
 
 
 def _voices(settings: Settings, scenes: list[dict], lang: str, say: Progress) -> tuple[list, str]:
-    if not tts.available(settings, lang):
-        if tts.voice_for(lang) is None:
+    engine = tts.engine_for(settings, lang)
+    if engine is None:
+        if not tts.has_any_voice(lang):
             return [None] * len(scenes), "captions_only_language"
         return [None] * len(scenes), "captions_only_no_voice"
-    say("The Video Producer is recording the voiceover on this computer")
+    say("The Video Producer is recording the voiceover" + ("" if engine == "cloud" else " on this computer"))
     from adteam.system import unload_ollama
 
     unload_ollama(settings)
     speed = 1.0
     for _ in range(2):
-        clips = [tts.synth(settings, s.get("voiceover", ""), lang, speed) for s in scenes]
+        clips = [tts.synth(settings, s.get("voiceover", ""), lang, speed, engine) for s in scenes]
         total = sum(c.seconds + A.VOICE_LEAD_S + 0.3 for c in clips) + A.END_CARD_S
         if total <= A.MAX_S or speed >= 1.3:
             break
         speed = min(1.3, speed * total / (A.MAX_S - 1))
-    return clips, "kokoro"
+    return clips, engine
 
 
 def pick_media(settings: Settings, folder: Path, product: Product, storyboard: dict,

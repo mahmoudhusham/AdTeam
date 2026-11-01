@@ -30,6 +30,12 @@ export const keys = {
   estimate: (preset: string) => ['estimate', preset] as const,
 };
 
+export const settingsKey = ['settings'] as const;
+
+export function useSettings() {
+  return useQuery({ queryKey: settingsKey, queryFn: api.settings });
+}
+
 export function useSystem(poll = 15000) {
   return useQuery({ queryKey: keys.system, queryFn: api.system, refetchInterval: poll });
 }

@@ -30,6 +30,8 @@ uv run adteam experiment --llm fake --repeats 1        # lean11 vs full17 -> rep
 uv run adteam experiment-report                        # rebuild that report from runs + blind ratings
 uv run python desktop/launch.py                        # the app in its own window (dev)
 uv run adteam serve --open-browser                     # API + worker, opens the browser
+uv run python scripts/build_installer.py               # frontend + PyInstaller onedir + Inno Setup -> dist/AdTeam-Setup.exe
+uv run python scripts/installed_smoke.py dist/AdTeam-Setup.exe   # silent install, e2e vs the installed exe, uninstall
 
 # frontend (portable node via scripts/dev_env.py)
 uv run python scripts/dev_env.py npm --prefix frontend ci
@@ -106,7 +108,22 @@ Fake-LLM GUI for manual poking: set `ADTEAM_STRATEGIC__PROVIDER=fake`, `ADTEAM_W
   `components/ui`) + TanStack Query + React Router 7 + i18next (all strings in
   `src/locales/en.json`). Token arrives as `?token=` once and lives in sessionStorage.
   Pages: `pages/Setup`, `Home`, `wizard/`, `campaign/` (TeamAtWork, DecisionCard, Workspace tabs).
-- `desktop/launch.py`: pywebview window (WebView2) with browser fallback.
+- `desktop/launch.py`: the app entry (dev and `AdTeam.exe`): pywebview window (WebView2) with browser
+  fallback; single instance via `<appdata>/instance.json`; closing the window keeps a running campaign
+  going in the background (quits when idle); `--serve-only --port --token` for the smoke test. The
+  worker exits by itself when its parent process dies.
+- P7: `api/settings_api.py` (full Settings incl. **team default** `team_preset` / `custom_team` in
+  `settings.json`, tiers, video, folders, cloud keys, paid-run cost, backup/restore, diagnostics,
+  tracker, Ollama installer download, in-app user guide), `secrets.py` (DPAPI-encrypted keys ->
+  env), `maintenance.py` (backup ZIP, restore, diagnostics, rotating log in `<appdata>/logs`),
+  `tracker.py` (MLflow runs for the in-app tracker), `notify.py` (desktop-notifier toasts; off in
+  tests via `ADTEAM_NOTIFICATIONS=false`), `video/tts.py` Piper fallback (VITS ONNX via onnxruntime,
+  voices are add-ons `piper-<lang>`), `video/adapters/cloud_tts.py` (paid, behind the cap).
+  `agents.factory.team_for(settings, preset)` is the one way to get a campaign's team.
+- Packaging: `desktop/adteam.spec` (PyInstaller onedir; data in `_internal` = `project_root()`),
+  `desktop/installer.iss` (per-user, no admin, silent with `/VERYSILENT /CURRENTUSER`). Inno Setup 6.7.3
+  lives per-user in `%LOCALAPPDATA%\AdTeam-dev\InnoSetup6`. `docs/guide/` = the screenshots the user
+  guide shows (bundled). `Dockerfile` + `docker-compose.yml`: optional dev setup, untested here.
 
 ## Conventions
 - Prompts are short and imperative; earlier work is passed as compact digests (`roles.d_*`), not

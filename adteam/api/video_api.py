@@ -82,6 +82,14 @@ def voice_sample():
     return FileResponse(f, media_type="audio/wav")
 
 
+def _camp_or_draft(cid: str) -> Campaign:
+    with session(get_settings().db_path) as s:
+        c = s.get(Campaign, cid)
+    if not c:
+        raise HTTPException(404, "That campaign doesn't exist any more.")
+    return c
+
+
 def _queue(cid: str, kind: str, payload: dict) -> dict:
     with session(get_settings().db_path) as s:
         busy = s.exec(select(Job).where(Job.campaign_id == cid, col(Job.kind).in_(["video", "video_final"]),
@@ -160,7 +168,7 @@ async def add_photo(cid: str, request: Request):
     """Raw image body (header X-Filename). Used first in the video (§7 visual priority)."""
     from adteam.product import Product
 
-    c = _camp(cid)
+    c = _camp_or_draft(cid)  # the wizard adds photos to drafts
     name = Path(unquote(request.headers.get("x-filename", "photo.jpg"))).name
     suffix = Path(name).suffix.lower()
     if suffix not in (".jpg", ".jpeg", ".png", ".webp"):
@@ -178,13 +186,16 @@ async def add_photo(cid: str, request: Request):
         Image.open(BytesIO(body)).verify()
     except Exception as e:  # noqa: BLE001
         raise HTTPException(400, "That file doesn't look like a photo.") from e
-    dest = Path(c.folder) / "inputs" / f"{uuid.uuid4().hex[:8]}{suffix}"
+    # A draft has no campaign folder yet (it is made at Start): keep its photos in a drafts
+    # folder and store the absolute path, which the video step resolves as-is.
+    base = Path(c.folder) if c.folder else get_settings().campaigns_dir / "_drafts" / cid
+    dest = base / "inputs" / f"{uuid.uuid4().hex[:8]}{suffix}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(body)
     with session(get_settings().db_path) as s:
         camp = s.get(Campaign, cid)
         p = Product.model_validate(camp.product)
-        p.assets.product_images.append(dest.relative_to(Path(c.folder)).as_posix())
+        p.assets.product_images.append(dest.relative_to(base).as_posix() if c.folder else str(dest))
         camp.product_json = p.model_dump_json()
         s.add(camp)
         s.commit()
@@ -195,7 +206,7 @@ async def add_photo(cid: str, request: Request):
 def clear_photos(cid: str):
     from adteam.product import Product
 
-    _camp(cid)
+    _camp_or_draft(cid)
     with session(get_settings().db_path) as s:
         camp = s.get(Campaign, cid)
         p = Product.model_validate(camp.product)

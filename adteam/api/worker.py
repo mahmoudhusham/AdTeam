@@ -73,7 +73,6 @@ def _set(model, **kw) -> None:
 
 def run_variant_job(job: Job) -> None:
     """'Make another version': the Copywriter writes one more ad for one platform."""
-    from adteam.agents.factory import load_team
     from adteam.agents.roles import d_concept, d_messaging, rules
     from adteam.agents.schemas import PlatformCopy
     from adteam.campaign import load_artifacts, snapshot_artifacts
@@ -88,7 +87,7 @@ def run_variant_job(job: Job) -> None:
     _set(job, status="running", started=time.time(), heartbeat=time.time())
     plat = json.loads(job.payload_json or "{}").get("platform", "")
     folder = Path(camp.folder)
-    team = load_team(settings.team_file, preset=camp.team_preset)
+    team = _campaign_team(settings, camp)
     agent = team.agent_for("copywriter")
 
     def emit(ev):
@@ -179,7 +178,6 @@ def run_job(job: Job) -> None:
         return run_variant_job(job)
     if job.kind in ("video", "video_final"):
         return run_video_job(job)
-    from adteam.agents.factory import load_team
     from adteam.campaign import open_checkpointer, run_campaign
     from adteam.llm import AgentOutputError
     from adteam.llm.base import SpendCapError
@@ -216,7 +214,7 @@ def run_job(job: Job) -> None:
     product = Product.model_validate(camp.product)
     ctx = RunContext(
         settings=settings,
-        team=load_team(settings.team_file, preset=camp.team_preset),
+        team=_campaign_team(settings, camp),
         product=product,
         campaign_dir=Path(camp.folder),
         preset=camp.preset,
@@ -255,11 +253,37 @@ def run_job(job: Job) -> None:
         _set(camp, status="needs_you")
         _event(camp.id, job.id, _decision_agent(payload.get("kind", "")), "needs_you",
                _decision_message(payload.get("kind", "")))
+        _notify(camp, "AdTeam needs you", f"{camp.name}: {_decision_message(payload.get('kind', ''))}")
         return
     headline = (outcome.artifacts.get("analysis") or {}).get("headline", "")
     _set(job, status="done", finished=time.time(), usage_json=usage)
     _set(camp, status="done", headline=headline)
     _event(camp.id, job.id, "analyst", "done", "Your campaign is ready.", progress=1.0)
+    _notify(camp, "Your campaign is ready", f"{camp.name}: open AdTeam to see the plan and results.")
+
+
+def _notify(camp: Campaign, title: str, body: str) -> None:
+    if camp.is_demo or camp.experiment_id:
+        return  # the demo opens instantly; experiment runs report once, in Compare
+    from adteam.notify import notify
+
+    notify(get_settings(), title, body)
+
+
+def _campaign_team(settings, camp: Campaign):
+    """The campaign's team. A custom grouping is frozen into the campaign folder on first use, so
+    editing Settings -> Team later can't change a campaign that is paused or waiting on you."""
+    from adteam.agents.factory import load_team, team_for
+
+    if camp.team_preset != "custom" or not camp.folder:
+        return team_for(settings, camp.team_preset)
+    f = Path(camp.folder) / "_state" / "custom_team.json"
+    if f.exists():
+        return load_team(settings.team_file, preset="custom", custom=json.loads(f.read_text(encoding="utf-8")))
+    team = team_for(settings, "custom")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(settings.custom_team or {}, indent=2), encoding="utf-8")
+    return team
 
 
 def _decision_agent(kind: str) -> str:
@@ -289,6 +313,7 @@ def _fail(job: Job, camp: Campaign, plain: str, detail: str) -> None:
     _set(job, status="error", finished=time.time(), error_plain=plain, error_detail=detail[-8000:])
     _set(camp, status="error")
     _event(camp.id, job.id, "account_director", "error", plain)
+    _notify(camp, "A campaign stopped", f"{camp.name}: {plain}")
 
 
 def _event(cid: str, jid: str, agent: str, status: str, msg: str, progress: float | None = None) -> None:
@@ -301,18 +326,34 @@ def main(stop_flag=None) -> None:
     logging.basicConfig(level=logging.INFO)
     settings = get_settings()
     settings.ensure_dirs()
+    from adteam import secrets
+    from adteam.maintenance import setup_logging
+
+    setup_logging(settings, "worker")
+    secrets.apply_to_env(settings.app_data_dir)  # cloud keys typed into Settings
     recover_stale_jobs()
     log.info("worker started (pid %s)", os.getpid())
+    parent = os.getppid()
     while not (stop_flag and stop_flag.is_set()):
+        if stop_flag is not None and not _alive(parent):
+            log.info("the app closed; worker stops")  # never linger as an orphan
+            return
         job = next_job()
         if job is None:
             time.sleep(POLL_SECONDS)
             continue
         try:
+            secrets.apply_to_env(settings.app_data_dir)  # keys may have changed in Settings
             run_job(job)
         except Exception:  # noqa: BLE001
             log.exception("worker loop error")
             time.sleep(1)
+
+
+def _alive(pid: int) -> bool:
+    import psutil
+
+    return psutil.pid_exists(pid)
 
 
 def process_entry(env: dict[str, str], stop_flag=None) -> None:

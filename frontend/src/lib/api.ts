@@ -19,6 +19,7 @@ import type {
   ProgressEvent,
   Settings,
   SimSummary,
+  TrackerRun,
   SystemInfo,
   TeamInfo,
   FinalPlan,
@@ -53,9 +54,12 @@ export const token = readToken();
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  /** Structured detail from the server (e.g. a cost confirmation request). */
+  data?: unknown;
+  constructor(status: number, message: string, data?: unknown) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -75,16 +79,22 @@ async function req<T>(method: string, path: string, body?: unknown): Promise<T> 
   }
   if (!res.ok) {
     let msg = plainT('errors.generic');
+    let data: unknown;
     try {
       const j = await res.json();
       msg = j.detail ?? j.error ?? msg;
-      if (typeof msg !== 'string') msg = plainT('errors.invalidFields');
+      if (typeof msg !== 'string') {
+        data = msg;
+        const m = (msg as { message?: unknown } | null)?.message;
+        msg = typeof m === 'string' ? m : plainT('errors.invalidFields');
+      }
     } catch {
       /* not json */
     }
-    throw new ApiError(res.status, msg);
+    throw new ApiError(res.status, msg, data);
   }
-  return (await res.json()) as T;
+  const type = res.headers.get('content-type') ?? '';
+  return (type.includes('json') ? await res.json() : await res.text()) as T;
 }
 
 export const api = {
@@ -100,7 +110,10 @@ export const api = {
   saveDraft: (id: string, body: Record<string, unknown>) =>
     req<Campaign>('PUT', `/api/campaigns/${id}`, body),
   deleteDraft: (id: string) => req('DELETE', `/api/campaigns/${id}`),
-  start: (id: string, body: { mode: string; preset: string; backend?: string }) =>
+  start: (
+    id: string,
+    body: { mode: string; preset: string; backend?: string; confirmed_usd?: number },
+  ) =>
     req('POST', `/api/campaigns/${id}/start`, body),
   pause: (id: string) => req('POST', `/api/campaigns/${id}/pause`),
   cancel: (id: string) => req('POST', `/api/campaigns/${id}/cancel`),
@@ -114,7 +127,17 @@ export const api = {
   describe: (name: string, notes: string, backend?: string) =>
     req<{ description: string }>('POST', '/api/assist/describe', { name, notes, backend }),
   demo: () => req<Campaign>('POST', '/api/demo'),
-  saveSettings: (body: Partial<{ preset: string; max_spend_usd: number }>) =>
+  settings: () => req<Settings>('GET', '/api/settings'),
+  saveKeys: (body: Record<string, string>) => req<Settings>('PUT', '/api/settings/keys', body),
+  teamRoles: () => req<{ roles: string[] }>('GET', '/api/team/roles'),
+  restore: (file: File) =>
+    rawPut<{ ok: boolean; campaign_files: number; kept_existing: boolean }>('/api/restore', file),
+  diagnostics: () => req<string>('GET', '/api/diagnostics'),
+  trackerRuns: () => req<{ runs: TrackerRun[]; full_ui: boolean }>('GET', '/api/tracker/runs'),
+  trackerOpenFull: () => req<{ url: string }>('POST', '/api/tracker/open-full'),
+  installerInfo: () => req<{ url: string; size_mb: number | null }>('GET', '/api/ollama/installer-info'),
+  guide: () => req<string>('GET', '/api/help/guide'),
+  saveSettings: (body: Partial<Omit<Settings, 'keys' | 'spent_usd'>> & Record<string, unknown>) =>
     req<Settings>('PUT', '/api/settings', body),
   tick: (id: string, itemId: string, body: { ticked: boolean; note?: string }) =>
     req<{ compliance_ticks: ComplianceTicks; pending: number }>(

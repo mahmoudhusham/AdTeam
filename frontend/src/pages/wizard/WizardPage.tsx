@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { IconArrowLeft, IconArrowRight, IconCheck } from '../../components/icons';
 import { Button } from '../../components/ui/button';
 import { Card } from '../../components/ui/card';
+import { Dialog } from '../../components/ui/dialog';
 import { ErrorMessage, Message, Skeleton } from '../../components/ui/misc';
 import { useToast } from '../../components/ui/toast';
 import { api, ApiError } from '../../lib/api';
@@ -126,11 +127,17 @@ function Wizard({ campaign }: { campaign: CampaignDetail }) {
   };
   const issues = validateProduct(product);
 
+  // A paid cloud AI model: the server answers 402 with the cost; we ask, then send the yes.
+  const [cost, setCost] = useState<{ usd: number; left_usd: number } | null>(null);
   const start = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (confirmedUsd?: number) => {
       dirty.current = true;
       await saveNow();
-      return api.start(campaign.id, { mode, preset });
+      return api.start(campaign.id, {
+        mode,
+        preset,
+        ...(confirmedUsd !== undefined ? { confirmed_usd: confirmedUsd } : {}),
+      });
     },
     onSuccess: async () => {
       void qc.invalidateQueries({ queryKey: keys.campaigns });
@@ -139,10 +146,23 @@ function Wizard({ campaign }: { campaign: CampaignDetail }) {
       await qc.refetchQueries({ queryKey: keys.campaign(campaign.id) });
       navigate(`/campaign/${campaign.id}`);
     },
-    onError: (e) => toast(errorText(e, t('wizard.review.startFailed')), 'danger'),
+    onError: (e) => {
+      const d =
+        e instanceof ApiError
+          ? (e.data as { needs_confirmation?: boolean; usd: number; left_usd: number } | undefined)
+          : undefined;
+      if (e instanceof ApiError && e.status === 402 && d?.needs_confirmation) setCost(d);
+      else toast(errorText(e, t('wizard.review.startFailed')), 'danger');
+    },
   });
 
-  const stepProps = { product, update, showErrors: Boolean(attempted[step]), issues };
+  const stepProps = {
+    product,
+    update,
+    showErrors: Boolean(attempted[step]),
+    issues,
+    campaignId: campaign.id,
+  };
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -207,7 +227,7 @@ function Wizard({ campaign }: { campaign: CampaignDetail }) {
               setPreset(p);
             }}
             onGo={go}
-            onStart={() => start.mutate()}
+            onStart={() => start.mutate(undefined)}
             starting={start.isPending}
           />
         )}
@@ -235,6 +255,33 @@ function Wizard({ campaign }: { campaign: CampaignDetail }) {
           </Button>
         )}
       </div>
+      <Dialog
+        open={Boolean(cost)}
+        onOpenChange={(o) => !o && setCost(null)}
+        title={t('wizard.review.paidTitle')}
+        description={t('wizard.review.paidBody', {
+          usd: cost?.usd.toFixed(2) ?? '',
+          left: cost?.left_usd.toFixed(2) ?? '',
+        })}
+        testId="paid-run-confirm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCost(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              data-testid="paid-run-yes"
+              onClick={() => {
+                const usd = cost?.usd;
+                setCost(null);
+                start.mutate(usd);
+              }}
+            >
+              {t('wizard.review.paidYes', { usd: cost?.usd.toFixed(2) ?? '' })}
+            </Button>
+          </>
+        }
+      />
     </div>
   );
 }

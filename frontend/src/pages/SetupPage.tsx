@@ -1,9 +1,12 @@
-// First-run setup: Welcome → Hardware → AI engine → AI models → Done.
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+// First-run setup: Welcome → Hardware → AI engine → AI models → Voice → Cloud keys → Done.
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { CloudKeys } from '../components/CloudKeys';
+import { InstallEngine } from '../components/InstallEngine';
 import { PresetPicker } from '../components/PresetPicker';
+import { AddOnDownload } from './campaign/VideoPanel';
 import { useStartEngine } from '../lib/useStartEngine';
 import {
   IconArrowLeft,
@@ -19,13 +22,13 @@ import { Card } from '../components/ui/card';
 import { ErrorMessage, Message, Skeleton } from '../components/ui/misc';
 import { Progress } from '../components/ui/progress';
 import { useToast } from '../components/ui/toast';
-import { api, eventSource } from '../lib/api';
+import { api, eventSource, token } from '../lib/api';
 import { downloadEtaSeconds, fmtGB } from '../lib/format';
 import { errorText, keys, useSystem } from '../lib/queries';
 import type { PullEvent, SystemInfo } from '../lib/types';
 import { cn, safeId } from '../lib/utils';
 
-const STEPS = ['welcome', 'hardware', 'engine', 'models', 'done'] as const;
+const STEPS = ['welcome', 'hardware', 'engine', 'models', 'voice', 'keys', 'done'] as const;
 type Step = (typeof STEPS)[number];
 
 export function SetupPage() {
@@ -89,6 +92,14 @@ export function SetupPage() {
             {step === 'hardware' && <Hardware sys={sys.data} headingRef={headingRef} />}
             {step === 'engine' && <Engine sys={sys.data} headingRef={headingRef} />}
             {step === 'models' && <Models sys={sys.data} headingRef={headingRef} />}
+            {step === 'voice' && <Voice headingRef={headingRef} />}
+            {step === 'keys' && (
+              <div className="flex flex-col gap-5">
+                <Heading headingRef={headingRef}>{t('setup.keys.heading')}</Heading>
+                <p className="max-w-prose leading-relaxed text-muted">{t('setup.keys.body')}</p>
+                <CloudKeys testPrefix="setup-key" />
+              </div>
+            )}
             {step === 'done' && <Done headingRef={headingRef} />}
           </>
         )}
@@ -114,7 +125,7 @@ export function SetupPage() {
       )}
       {step === 'done' && (
         <div className="flex justify-start">
-          <Button variant="ghost" data-testid="setup-back" onClick={() => setStep('models')}>
+          <Button variant="ghost" data-testid="setup-back" onClick={() => setStep('keys')}>
             <IconArrowLeft /> {t('common.back')}
           </Button>
         </div>
@@ -273,8 +284,10 @@ function Engine({ sys, headingRef }: HRef & { sys: SystemInfo }) {
           <Message tone="warn" title={t('setup.engine.notInstalled')}>
             {t('setup.engine.notInstalledSteps')}
           </Message>
+          <InstallEngine />
           <div className="flex flex-wrap gap-2">
             <Button
+              variant="ghost"
               data-testid="setup-get-engine"
               onClick={() => window.open(o.download_page, '_blank', 'noopener')}
             >
@@ -319,14 +332,61 @@ function Models({ sys, headingRef }: HRef & { sys: SystemInfo }) {
   );
 }
 
-function ModelRow({
+function Voice({ headingRef }: HRef) {
+  const { t } = useTranslation();
+  const m = useQuery({ queryKey: ['videoModels'], queryFn: api.videoModels });
+  return (
+    <div className="flex flex-col gap-5">
+      <Heading headingRef={headingRef}>{t('setup.voice.heading')}</Heading>
+      <p className="max-w-prose leading-relaxed text-muted">{t('setup.voice.body')}</p>
+      {!m.data ? (
+        <Skeleton className="h-16" />
+      ) : m.data.voice.installed ? (
+        <div className="flex flex-col gap-3" data-testid="setup-voice-ok">
+          <Message tone="ok">
+            <span className="flex items-center gap-2">
+              <IconCheck className="size-5" /> {t('setup.voice.ready')}
+            </span>
+          </Message>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted">{t('setup.voice.play')}</span>
+            <audio
+              controls
+              preload="none"
+              src={`/api/video/voice-sample?token=${encodeURIComponent(token)}`}
+              className="h-8"
+              data-testid="setup-voice-sample"
+            />
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-4">
+          <div className="max-w-md">
+            <p className="font-medium">{t('video.addon.voice.title')}</p>
+            <p className="text-sm text-muted">{t('setup.voice.optional')}</p>
+          </div>
+          <AddOnDownload
+            name="voice"
+            sizeMb={m.data.voice.size_mb}
+            onDone={() => void m.refetch()}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ModelRow({
   model,
   missing,
   disabled,
+  update = false,
 }: {
   model: string;
   missing: boolean;
   disabled: boolean;
+  /** Settings -> Model updates: offer a re-pull (Ollama only fetches what changed). */
+  update?: boolean;
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -385,7 +445,7 @@ function ModelRow({
     };
   };
 
-  const ready = !missing || state === 'done';
+  const ready = update ? state === 'done' : !missing || state === 'done';
   const pct = ev?.percent ?? (ev?.total ? ((ev.completed ?? 0) / ev.total) * 100 : 0);
   const etaText =
     eta === null
@@ -401,19 +461,25 @@ function ModelRow({
           {model}
         </span>
         {ready ? (
-          <Badge tone="ok">
-            <IconCheck className="size-3.5" /> {t('setup.models.ready')}
+          <Badge tone="ok" data-testid={`model-ready-${safeId(model)}`}>
+            <IconCheck className="size-3.5" />{' '}
+            {update ? t('settings.models.upToDate') : t('setup.models.ready')}
           </Badge>
         ) : state === 'running' ? (
           <span className="text-sm text-muted">{t('setup.models.downloading')}</span>
         ) : (
           <Button
             size="sm"
-            data-testid={`setup-download-${safeId(model)}`}
+            data-testid={`${update ? 'settings-update' : 'setup-download'}-${safeId(model)}`}
             onClick={begin}
             disabled={disabled}
+            variant={update ? 'secondary' : undefined}
           >
-            {state === 'failed' ? t('setup.models.retry') : t('setup.models.download')}
+            {state === 'failed'
+              ? t('setup.models.retry')
+              : update
+                ? t('settings.models.check')
+                : t('setup.models.download')}
           </Button>
         )}
       </div>

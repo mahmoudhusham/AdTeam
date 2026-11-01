@@ -29,7 +29,7 @@ export function HowSure({ className }: { className?: string }) {
   const { t } = useTranslation();
   return (
     <Link
-      to="/glossary#simulation"
+      to="/help#simulation"
       className={cn(
         'text-xs font-medium text-accent-ink underline-offset-4 hover:underline',
         className,

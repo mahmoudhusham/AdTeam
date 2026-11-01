@@ -23,7 +23,7 @@ def run(
     quiet: bool = typer.Option(False, help="Only print the final result."),
 ) -> None:
     """Run a whole campaign on autopilot and write the campaign folder."""
-    from adteam.agents.factory import load_team
+    from adteam.agents.factory import team_for
     from adteam.campaign import new_campaign_dir, open_checkpointer, run_campaign
     from adteam.config import TierModel
     from adteam.product import load_product
@@ -51,7 +51,7 @@ def run(
 
     ctx = RunContext(
         settings=settings,
-        team=load_team(settings.team_file, preset=team),
+        team=team_for(settings, team),
         product=product,
         campaign_dir=folder,
         preset=preset,
@@ -85,9 +85,9 @@ def serve(port: int = 0, open_browser: bool = False) -> None:
 @app.command("team")
 def team_cmd(preset: str = typer.Option(None)) -> None:
     """Show how roles are grouped into agents."""
-    from adteam.agents.factory import load_team
+    from adteam.agents.factory import team_for
 
-    t = load_team(get_settings().team_file, preset=preset)
+    t = team_for(get_settings(), preset)
     typer.echo(f"Team preset: {t.preset} ({len(t.agents)} agents)")
     for a in t.agents.values():
         typer.echo(f"  {a.title:<20} {a.tier:<9} {', '.join(a.roles)}")

@@ -41,11 +41,34 @@ class PortBox:
     port: int = 0
 
 
+LAST_SEEN = [time.time()]  # last API request from a window (the launcher's idle check reads it)
+
+
+class _Seen:
+    """Pure-ASGI: note the time of every request (SSE-safe, unlike BaseHTTPMiddleware)."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            LAST_SEEN[0] = time.time()
+        await self.app(scope, receive, send)
+
+
+def active_jobs(waiting_too: bool = False) -> int:
+    """Queued/running jobs; with ``waiting_too`` also runs waiting on a "Needs you" decision."""
+    states = ["queued", "running"] + (["needs_you"] if waiting_too else [])
+    with session(get_settings().db_path) as ss:
+        return len(ss.exec(select(Job).where(col(Job.status).in_(states))).all())
+
+
 def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = False) -> FastAPI:
     box = port_box or PortBox()
     app = FastAPI(title="AdTeam", docs_url=None, redoc_url=None, openapi_url="/api/openapi.json")
     app.add_middleware(LocalAuthMiddleware, token=token, port_getter=lambda: box.port,
                        allow_test_host=testing)
+    app.add_middleware(_Seen)
 
     def s() -> Settings:
         return get_settings()
@@ -118,24 +141,12 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
 
         return EventSourceResponse(gen())
 
-    @app.get("/api/settings")
-    def get_settings_route():
-        return _public_settings(s())
-
-    @app.put("/api/settings")
-    def put_settings(body: dict = Body(...)):
-        allowed = {"preset", "max_spend_usd", "campaigns_dir", "temperature"}
-        upd = {k: v for k, v in body.items() if k in allowed}
-        if "preset" in upd and upd["preset"] not in PRESETS:
-            raise HTTPException(400, "Unknown speed preset.")
-        return _public_settings(save_user_settings(upd))
-
     @app.get("/api/team")
     def team(preset: str | None = None):
-        from adteam.agents.factory import load_team
+        from adteam.agents.factory import team_for
         from adteam.graph import pipeline_roles
 
-        out = load_team(s().team_file, preset=preset).to_dict()
+        out = team_for(s(), preset).to_dict()
         # Agents whose roles aren't in the current process yet (later phases) are inactive.
         active_roles = pipeline_roles()
         for a in out["agents"]:
@@ -165,8 +176,9 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
         from adteam.product import Product
 
         p = Product.model_validate(body.get("product") or {})
+        st = s()
         c = Campaign(name=p.name or "Untitled campaign", product_json=p.model_dump_json(),
-                     preset=s().preset)
+                     preset=st.preset, team_preset=st.team_preset)  # Settings -> Team default
         with db() as ss:
             ss.add(c)
             ss.commit()
@@ -242,7 +254,10 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
             if body.get("backend") == "fake" or c.is_demo:
                 c.backend = "fake"
             job = _latest_job(ss, cid)
-            if c.status in ("error", "paused") and job:
+            resuming = c.status in ("error", "paused") and job is not None
+            if c.backend != "fake" and not resuming:  # a resume was already confirmed and counted
+                _check_paid_run(st, preset, body.get("confirmed_usd"), c.id)
+            if resuming:
                 job.status, job.error_plain, job.pause_requested = "queued", None, False
                 ss.add(job)
             else:
@@ -456,6 +471,9 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     from adteam.api.video_api import router as video_router
 
     app.include_router(video_router)
+    from adteam.api.settings_api import router as settings_router
+
+    app.include_router(settings_router)
 
     # --- static frontend -----------------------------------------------------
 
@@ -492,14 +510,34 @@ def _user_flag(key: str) -> Any:
 
 
 def _public_settings(st: Settings) -> dict:
-    return {
-        "preset": st.preset,
-        "max_spend_usd": st.max_spend_usd,
-        "campaigns_dir": str(st.campaigns_dir),
-        "app_data_dir": str(st.app_data_dir),
-        "strategic": st.tier_model("strategic").model_dump(),
-        "worker": st.tier_model("worker").model_dump(),
-    }
+    from adteam.api.settings_api import public_settings
+
+    return public_settings(st)
+
+
+def _check_paid_run(st: Settings, preset: str, confirmed: Any, cid: str) -> None:
+    """§3/§9.1: a run on a paid cloud model shows its cost and needs a yes, even on autopilot."""
+    from adteam.api.settings_api import paid_run_estimate
+    from adteam.video import spend
+
+    usd = paid_run_estimate(st, preset)
+    if usd <= 0:
+        return
+    if st.max_spend_usd <= 0:
+        raise HTTPException(409, "A paid cloud AI model is selected but your spending limit is $0. "
+                                 "Raise the limit in Settings, or switch back to the free local AI engine.")
+    if usd > spend.left(st) + 1e-9:
+        raise HTTPException(409, f"This run would cost about ${usd:.2f}, but only "
+                                 f"${spend.left(st):.2f} is left of your ${st.max_spend_usd:.2f} limit.")
+    try:
+        ok = confirmed is not None and float(confirmed) + 1e-9 >= usd
+    except (TypeError, ValueError):
+        ok = False
+    if not ok:
+        raise HTTPException(402, {"needs_confirmation": True, "usd": usd,
+                                  "left_usd": round(spend.left(st), 2),
+                                  "message": f"This run uses a paid cloud AI model and may cost about ${usd:.2f}."})
+    spend.record(st, usd, "cloud AI model run (estimate)", cid)
 
 
 def _get(ss, cid: str) -> Campaign:
@@ -553,11 +591,17 @@ def start_worker() -> tuple[mp.Process, Any]:
 
 
 def serve(port: int = 0, open_browser: bool = False, token: str | None = None,
-          on_ready=None, with_worker: bool = True) -> None:
+          on_ready=None, with_worker: bool = True, stop_event: threading.Event | None = None) -> None:
     """Run the API (blocking). ``on_ready(url)`` is called once it is listening."""
     import uvicorn
 
     token = token or new_token()
+    from adteam import secrets
+    from adteam.maintenance import setup_logging
+
+    st = get_settings()
+    setup_logging(st, "app")
+    secrets.apply_to_env(st.app_data_dir)
     box = PortBox()
     box.port = port or free_port()
     app = create_app(token, box)
@@ -578,6 +622,12 @@ def serve(port: int = 0, open_browser: bool = False, token: str | None = None,
             webbrowser.open(url)
 
     threading.Thread(target=ready_watch, daemon=True).start()
+    if stop_event is not None:
+        def stop_watch():
+            stop_event.wait()
+            server.should_exit = True
+
+        threading.Thread(target=stop_watch, daemon=True).start()
     try:
         server.run()
     finally:

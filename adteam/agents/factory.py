@@ -83,8 +83,10 @@ def build_system_prompt(title: str, roles: list[str], folder: Path | None = None
 
 
 def load_team(
-    path: Path | None = None, preset: str | None = None, playbook_folder: Path | None = None
+    path: Path | None = None, preset: str | None = None, playbook_folder: Path | None = None,
+    custom: dict | None = None,
 ) -> Team:
+    """``custom`` = the grouping saved in Settings -> Team ({agent_id: {title, roles, tier}})."""
     path = path or (project_root() / "team.yaml")
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     name = preset or raw.get("preset", "lean11")
@@ -92,6 +94,9 @@ def load_team(
     if name not in presets:
         raise TeamConfigError(f"Team preset {name!r} is not defined in {path.name}.")
     cfg = presets[name] or {}
+    if name == "custom" and custom:
+        cfg = {**cfg, "agents": custom, "code_roles": [
+            r for r in sorted(CODE_CAPABLE) if not any(r in (a.get("roles") or []) for a in custom.values())]}
     if name == "custom" and not (cfg.get("agents") or {}):
         # Nothing customised yet: start from the default grouping.
         cfg = {**(presets.get("lean11") or {}), "description": cfg.get("description", "")}
@@ -110,6 +115,12 @@ def load_team(
     for a in agents.values():
         a.system_prompt = build_system_prompt(a.title, a.roles, playbook_folder)
     return team
+
+
+def team_for(settings, preset: str | None = None) -> Team:
+    """The team a campaign runs with: ``preset`` (stored on the campaign) or the Settings default."""
+    return load_team(settings.team_file, preset=preset or settings.team_preset,
+                     custom=settings.custom_team)
 
 
 def validate_team(team: Team) -> None:

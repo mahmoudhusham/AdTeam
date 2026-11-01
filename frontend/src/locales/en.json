@@ -118,7 +118,9 @@
       "hardware": "Your computer",
       "engine": "AI engine",
       "models": "AI models",
-      "done": "All set"
+      "done": "All set",
+      "voice": "Voice",
+      "keys": "Cloud extras"
     },
     "welcome": {
       "heading": "Welcome to AdTeam",
@@ -151,7 +153,7 @@
       "heading": "The AI engine",
       "body": "AdTeam uses Ollama, a free program that runs AI models on your own computer. Nothing is sent to the internet.",
       "notInstalled": "Ollama isn't installed yet.",
-      "notInstalledSteps": "Click the button below to open the official download page, run the installer, then come back here and press \"Check again\".",
+      "notInstalledSteps": "Press the button below: AdTeam downloads the official installer and opens it. Then come back here and press \"Check again\".",
       "get": "Get the free AI engine",
       "checkAgain": "Check again",
       "stopped": "Ollama is installed but not running.",
@@ -179,6 +181,17 @@
       "demo": "Explore the demo campaign",
       "start": "Start my first campaign",
       "failed": "We couldn't finish setup. Try again."
+    },
+    "voice": {
+      "heading": "The voice of your ads",
+      "body": "Your videos can have a natural voiceover made on this computer. It's an optional extra download; without it, videos have captions only.",
+      "ready": "The voice is ready.",
+      "play": "Hear a sample:",
+      "optional": "Optional. You can also get it later from any campaign's video."
+    },
+    "keys": {
+      "heading": "Optional cloud extras",
+      "body": "AdTeam is free and works offline. If you want, you can add keys for paid cloud services. Nothing is ever spent until you raise the spending limit in Settings, and every cost is shown first."
     }
   },
   "home": {
@@ -241,8 +254,16 @@
       "website": "Website link",
       "websitePh": "e.g. https://example.com",
       "photos": "Photos, logo and video",
-      "photosLater": "Photo upload is coming in a later version.",
-      "helpWrite": "Help me write this"
+      "helpWrite": "Help me write this",
+      "photosDrop": "Drag photos of your product here (JPG, PNG or WebP). The video uses them first.",
+      "photosPick": "Choose photos",
+      "photosUploading": "Adding…",
+      "photosAdded_one": "{{count}} photo added.",
+      "photosAdded_other": "{{count}} photos added.",
+      "photosCount_one": "{{count}} photo added.",
+      "photosCount_other": "{{count}} photos added.",
+      "photosClear": "Remove all",
+      "photoFailed": "That file couldn't be added. Use a JPG, PNG or WebP photo under 15 MB."
     },
     "helpWrite": {
       "title": "Help me write the description",
@@ -355,7 +376,10 @@
       "start": "Start the campaign",
       "starting": "Starting…",
       "missing": "Before you start, please fill in:",
-      "startFailed": "We couldn't start the campaign. Try again."
+      "startFailed": "We couldn't start the campaign. Try again.",
+      "paidTitle": "This run costs money",
+      "paidBody": "You picked a paid cloud AI model. This campaign may cost about ${{usd}} ({{left}} left of your limit). Nothing is spent if you cancel.",
+      "paidYes": "Start and spend up to ${{usd}}"
     },
     "issues": {
       "name": "Product name",
@@ -497,12 +521,7 @@
     "results": "Here you'll explore the simulated results day by day, compare channels, see what moves the result most and try what-if changes to budget and dates.",
     "compliance": "Here you'll see every rule check the team ran, and tick off any flagged claims before exporting.",
     "learnings": "Here you'll see which past lessons the team applied or rejected, and the new ideas they want to test.",
-    "export": "Here you'll download the campaign pack: a PDF report, all the ads and spreadsheets.",
-    "help": "A guided tour of your first campaign, answers to common questions and tips will live here. Meanwhile, the Glossary explains every marketing term.",
-    "settings": "You'll be able to choose AI engines, speed, spending limits, data folders and the team layout here. For now, AdTeam uses sensible defaults.",
-    "helpTitle": "Help",
-    "settingsTitle": "Settings",
-    "openGlossary": "Open the Glossary"
+    "export": "Here you'll download the campaign pack: a PDF report, all the ads and spreadsheets."
   },
   "overview": {
     "noResults": "The results aren't ready yet.",
@@ -1158,6 +1177,343 @@
     "finalLimit": "${{left}} left of your ${{limit}} spending limit. Prices last checked {{checked}}.",
     "finalSends": "Exactly what is sent:",
     "finalPrivacy": "Only these descriptions. Your photos and other files stay on this computer.",
-    "finalConfirm": "Pay about ${{cost}} and make it"
+    "finalConfirm": "Pay about ${{cost}} and make it",
+    "voiceCloud": "cloud voiceover (paid)",
+    "piperTitle": "Voice for this language",
+    "piperBody": "A local voice (Piper) for this campaign's language, so the video gets a voiceover instead of captions only."
+  },
+  "keys": {
+    "intro": "Cloud keys are optional. Each one unlocks a paid extra and only works while your spending limit is above $0. Leave them blank to stay free and offline.",
+    "saved": "Key saved. It's stored encrypted on this computer.",
+    "removed": "Key removed.",
+    "failed": "We couldn't save that key. Try again.",
+    "isSet": "Saved",
+    "placeholder": "Leave blank to stay free and offline",
+    "placeholderSet": "Saved. Type a new key to replace it",
+    "save": "Save key",
+    "remove": "Remove",
+    "FAL_KEY": {
+      "label": "fal.ai key (pictures and video clips)",
+      "hint": "Unlocks the paid \"final version\" of your video: about $0.003 per picture and $0.11 per second of clip. You always see the cost before anything is made."
+    },
+    "ANTHROPIC_API_KEY": {
+      "label": "Anthropic key (Claude, a cloud AI model)",
+      "hint": "Lets the team use Claude instead of the free local engine. Faster and stronger, but each run costs money (shown before it starts)."
+    },
+    "OPENAI_API_KEY": {
+      "label": "OpenAI key (or a compatible service)",
+      "hint": "For a cloud AI model and the optional cloud voice. Each use costs money and is shown first."
+    }
+  },
+  "install": {
+    "button": "Install the free AI engine",
+    "retry": "Try the download again",
+    "downloading": "Downloading the AI engine installer",
+    "starting": "Starting the download…",
+    "progress": "{{pct}}% downloaded",
+    "opened": "The installer is open.",
+    "saved": "The installer is downloaded.",
+    "next": "Follow its steps (it doesn't need an administrator). When it's done, press \"Check again\" below.",
+    "failed": "The download stopped. Check your internet connection and try again, or use the download page.",
+    "confirmTitle": "Download the free AI engine?",
+    "confirmBody": "AdTeam will download the official Ollama installer from ollama.com ({{size}}) and open it. It's free and runs AI on this computer.",
+    "confirmBodyNoSize": "AdTeam will download the official Ollama installer from ollama.com (about 1 GB) and open it. It's free and runs AI on this computer.",
+    "yes": "Download and open it"
+  },
+  "settings": {
+    "title": "Settings",
+    "intro": "Everything here is saved straight away. New campaigns use these settings; campaigns that already started keep theirs.",
+    "jump": "Jump to a section",
+    "saveFailed": "That setting wasn't saved. Try again.",
+    "speed": {
+      "title": "Speed",
+      "body": "How hard the team thinks. Faster settings use a smaller AI model and fewer ideas."
+    },
+    "team": {
+      "title": "Team",
+      "body": "How the 17 marketing roles are shared out between AI agents.",
+      "experiment": "Compare the teams",
+      "inUse": "In use",
+      "newOnly": "New campaigns use the team picked here. Running and finished campaigns keep their team.",
+      "whoDoesWhat": "Who does what in \"{{name}}\"",
+      "edit": "Change the grouping",
+      "code": "Done automatically (no AI)",
+      "lean11": {
+        "name": "Lean team (11 agents)",
+        "body": "Related roles share one agent. Fewer AI calls, so it's quicker. The default."
+      },
+      "full17": {
+        "name": "Full team (17 agents)",
+        "body": "One agent per role, like a full agency. More calls, so it takes longer."
+      },
+      "custom": {
+        "name": "Your own team",
+        "body": "Group the roles into agents yourself."
+      },
+      "editTitle": "Your own team",
+      "editBody": "Name your agents, then pick which agent does each role. Every role needs exactly one agent (the tracking plan and video can also run automatically).",
+      "saveCustom": "Save and use this team",
+      "newAgent": "Agent {{n}}",
+      "agentName": "Agent name",
+      "agentTier": "Agent's AI",
+      "tierStrategic": "Decides (bigger AI)",
+      "tierWorker": "Makes (smaller AI)",
+      "addAgent": "Add an agent",
+      "role": "Role",
+      "doneBy": "Done by",
+      "doneByFor": "Who does {{role}}",
+      "asCode": "Automatic (no AI)"
+    },
+    "roles": {
+      "account_director": "Account director",
+      "researcher": "Researcher",
+      "product_marketing": "Product marketing",
+      "strategist": "Strategist",
+      "creative_director": "Creative director",
+      "copywriter": "Copywriter",
+      "art_director": "Art director",
+      "video_producer": "Video producer",
+      "media_planner": "Media planner",
+      "social_media": "Social media",
+      "partnerships": "Partnerships",
+      "pr": "PR",
+      "marketing_ops": "Marketing ops (tracking plan)",
+      "compliance": "Compliance",
+      "critic": "Critic",
+      "analyst": "Analyst",
+      "retrospective": "Retrospective"
+    },
+    "engines": {
+      "title": "AI engine",
+      "body": "Which AI does the work. The free local engine (Ollama) keeps everything on this computer. Cloud models are faster but cost money.",
+      "strategic": "Decision makers",
+      "strategicHint": "Account Director, Strategist, Creative Director, Critic and Analyst.",
+      "worker": "Makers",
+      "workerHint": "Everyone else: research, copy, visuals, media, partners, compliance.",
+      "provider": "AI engine",
+      "providers": {
+        "ollama": "Free local engine (Ollama)",
+        "anthropic": "Anthropic Claude (paid)",
+        "openai_compatible": "OpenAI or compatible (paid)"
+      },
+      "model": "Model",
+      "modelHintLocal": "Leave blank to follow the Speed setting (now {{model}}).",
+      "modelHintCloud": "The model name from your provider, for example the one in its documentation.",
+      "baseUrl": "Service address",
+      "baseUrlHint": "For OpenAI-compatible services, e.g. https://api.example.com/v1. Leave blank for OpenAI.",
+      "paidNote": "Paid: add the key under Cloud keys and raise the spending limit. Each run shows its cost and asks you first."
+    },
+    "spending": {
+      "title": "Spending limit",
+      "body": "The most AdTeam may ever spend on paid cloud services in total. At $0 (the default) nothing can cost money.",
+      "cap": "Spending limit (US dollars)",
+      "spent": "Spent so far: ${{usd}}",
+      "confirmTitle": "Allow spending money?",
+      "confirmBody": "AdTeam will be allowed to spend up to ${{usd}} in total on paid cloud services. Each paid action still shows its cost and asks you first.",
+      "confirmYes": "Allow up to ${{usd}}"
+    },
+    "keys": {
+      "title": "Cloud keys",
+      "body": "Optional keys for paid cloud services. They're stored encrypted for your Windows account and never shown again."
+    },
+    "video": {
+      "title": "Video",
+      "body": "How your ad videos are made on this computer.",
+      "quality": "Quality",
+      "standard": "Full HD (best, slower)",
+      "draft": "Draft 720p (quicker)",
+      "preview": "Tiny preview (testing)",
+      "formats": "Shapes to make",
+      "format": {
+        "9x16": "Tall 9:16 (TikTok, Reels, Shorts)",
+        "1x1": "Square 1:1 (feeds)",
+        "16x9": "Wide 16:9 (YouTube)"
+      },
+      "voice": "Voiceover",
+      "voiceHint": "Made on this computer when the voice add-on is installed.",
+      "sketches": "Private sketch pictures",
+      "sketchesHint": "Draws scene pictures on this computer (slow: a few minutes each). Needs the sketch add-on.",
+      "cloudVoice": "Cloud voice (paid)",
+      "cloudVoiceHint": "Used only when there's no local voice for the language. About ${{usd}} per ad. Sends only the script text.",
+      "cloudVoiceConfirmTitle": "Turn on the paid cloud voice?",
+      "cloudVoiceConfirmBody": "When no local voice fits the language, AdTeam will send the voiceover text to the cloud voice service. About ${{usd}} per ad, within your ${{cap}} limit. It needs an OpenAI key.",
+      "cloudVoiceYes": "Turn it on"
+    },
+    "notifications": {
+      "title": "Notifications",
+      "body": "Windows tells you when a campaign is ready or needs a decision, even if AdTeam's window is closed.",
+      "toggle": "Show Windows notifications"
+    },
+    "folders": {
+      "title": "Folders",
+      "body": "Where AdTeam keeps your work.",
+      "campaigns": "Campaign folder",
+      "campaignsHint": "Reports, ads and videos for each campaign go here. Existing campaigns stay where they are.",
+      "appData": "App data (database, learnings, add-ons)"
+    },
+    "backup": {
+      "title": "Backup and restore",
+      "body": "Save everything in one file, or bring it back on this or another computer.",
+      "make": "Download a backup",
+      "making": "Making the backup…",
+      "made": "Backup saved. A copy is also in the Backups folder inside your campaign folder.",
+      "failed": "The backup couldn't be made. Try again.",
+      "withCampaigns": "Include campaign folders (reports, ads, videos)",
+      "notIncluded": "Not included: downloaded add-ons (get them again any time) and cloud keys (they only work for your Windows account).",
+      "restore": "Restore from a backup",
+      "restoring": "Restoring…",
+      "restored": "Restored. Your campaigns, learnings and settings are back.",
+      "restoredKept": "Restored. Campaign folders that already existed here were kept as they are.",
+      "restoreFailed": "That backup couldn't be restored.",
+      "confirmTitle": "Restore this backup?",
+      "confirmBody": "\"{{name}}\" will replace your current campaigns list, learnings and settings. Campaign folders already on this computer are kept.",
+      "confirmYes": "Restore"
+    },
+    "models": {
+      "title": "Model updates",
+      "body": "Check the AI models for updates. Only what changed is downloaded.",
+      "upToDate": "Up to date",
+      "check": "Check for update"
+    },
+    "support": {
+      "title": "Help and support",
+      "body": "Tools for curious users and for getting help.",
+      "tracker": "Open experiment tracker",
+      "diagnostics": "Copy diagnostic info",
+      "diagTitle": "Diagnostic info",
+      "diagBody": "Paste this into a message when you ask for help. It describes this computer and AdTeam's setup, and never contains your keys.",
+      "copy": "Copy"
+    }
+  },
+  "tracker": {
+    "back": "Settings",
+    "title": "Experiment tracker",
+    "intro": "Every campaign the team finished on a real AI model is recorded here, on this computer: the choices it made and its simulated results.",
+    "openFull": "Open the detailed tracker",
+    "fullFailed": "The full tracker couldn't be opened.",
+    "emptyTitle": "Nothing recorded yet",
+    "empty": "Finished campaigns appear here. The demo campaign isn't recorded.",
+    "team": "Team",
+    "speed": "Speed",
+    "realModel": "Real AI model",
+    "kpi": {
+      "clicks": "Likely clicks",
+      "conversions": "Likely sales",
+      "cpa": "Likely cost per sale",
+      "reach": "Likely people reached"
+    },
+    "details": "Show every detail",
+    "hideDetails": "Hide details",
+    "couldBe": "could be {{low}}–{{high}}"
+  },
+  "help": {
+    "title": "Help",
+    "intro": "A quick tour, answers to common questions, and the full user guide.",
+    "glossary": "Glossary",
+    "onThisPage": "On this page",
+    "nav": {
+      "simulation": "How much to trust the numbers",
+      "faq": "Questions",
+      "guide": "User guide"
+    },
+    "guideMissing": "The user guide couldn't be loaded.",
+    "faqTitle": "Common questions",
+    "sim": {
+      "title": "What is a simulation and how much should I trust it?",
+      "whatTitle": "What it is",
+      "what": "Before you spend real money, AdTeam plays your campaign out thousands of times on this computer, using published ranges for costs and click rates on each platform. It's a rehearsal, not a forecast.",
+      "howTitle": "How it works",
+      "how": "It starts from public benchmark ranges (what ads usually cost and how often people click), adjusts them for your budget, dates, audience size and ad fatigue, and nudges them a little for how strong the AI thinks your ads are. Then it repeats with slightly different numbers 2,000 times.",
+      "rangesTitle": "Why you see ranges",
+      "ranges": "\"Likely 1,200 sales (could be 700–1,900)\" means: in the middle of all those runs it came out around 1,200, and most runs landed between 700 and 1,900. A wide range means a lot is uncertain.",
+      "trustTitle": "What you can trust it for",
+      "trust": "Comparing options (this channel mix against that one, a bigger budget against a smaller one), spotting what moves the result most, and catching plans that waste budget.",
+      "notTrustTitle": "What not to trust it for",
+      "notTrust": "Exact numbers. Real results depend on things no simulation knows: your product, timing, competitors and luck. Every simulated number is marked SIMULATED for that reason.",
+      "betterTitle": "How it gets better",
+      "better": "When you add real results from your ads manager, AdTeam checks how close it was and adjusts its starting ranges. It never learns from its own simulations, so it can't fool itself."
+    },
+    "faq": {
+      "offline": {
+        "q": "Does my data leave this computer?",
+        "a": "No. The AI engine, your campaigns and the videos all stay on this computer. Only if you add a cloud key and raise the spending limit can anything be sent, and AdTeam always shows you what and what it costs first."
+      },
+      "time": {
+        "q": "Why does a campaign take so long?",
+        "a": "The AI runs on your own computer, which is much slower than a data centre. A full campaign usually takes 20–45 minutes. Pick the Speed setting for the quickest runs."
+      },
+      "close": {
+        "q": "Can I close the window while the team works?",
+        "a": "Yes. AdTeam keeps working in the background and sends a Windows notification when the campaign is ready or needs you. Open AdTeam again to continue."
+      },
+      "cost": {
+        "q": "Does anything cost money?",
+        "a": "Not unless you choose it. AdTeam is free. Cloud extras need a key and a spending limit above $0, and every paid step shows its cost and asks you first."
+      },
+      "trust": {
+        "q": "Are the results real?",
+        "a": "They're simulated estimates, not promises. See \"What is a simulation\" above. Add your real results later and AdTeam checks itself against them."
+      },
+      "people": {
+        "q": "Will it put celebrities or real people in my ads?",
+        "a": "Never. AdTeam never makes pictures, video or voices of real people. Creators and celebrities only appear as outreach ideas you contact yourself."
+      },
+      "send": {
+        "q": "Does it send emails or post for me?",
+        "a": "No. Outreach messages and posts are drafts with a Copy button. You decide what to send."
+      },
+      "arabic": {
+        "q": "Does it work in Arabic and other languages?",
+        "a": "Ads, previews and captions show right-to-left text correctly. For voiceovers, get the voice for that language from the campaign's video panel; if there isn't one, the video has captions only."
+      },
+      "backup": {
+        "q": "How do I move AdTeam to a new computer?",
+        "a": "Settings → Backup and restore → Download a backup. Install AdTeam on the new computer and choose Restore from a backup."
+      },
+      "team": {
+        "q": "What's the difference between the lean and full team?",
+        "a": "Both cover all 17 marketing roles. The lean team (the default) shares related roles between 11 agents, so it's faster; the full team gives every role its own agent. Change it in Settings → Team."
+      }
+    },
+    "tour": {
+      "start": "Take the tour",
+      "done": "Got it",
+      "step": "Step {{n}} of {{total}}",
+      "wizard": {
+        "title": "Tell the team about your product",
+        "body": "Press \"New campaign\" on Home. Five short steps: your product, who buys it, your goal and budget, your brand rules, then Start.",
+        "where": "Home → New campaign"
+      },
+      "team": {
+        "title": "Watch the team at work",
+        "body": "Each agent shows what it's doing in plain words. You can close the window; AdTeam keeps working and notifies you.",
+        "where": "Opens by itself after you press Start"
+      },
+      "needsYou": {
+        "title": "Answer \"Needs you\" cards",
+        "body": "The team checks with you twice: to approve the brief, and to pick one of the creative concepts. On autopilot it decides for you.",
+        "where": "A card appears at the top of the campaign"
+      },
+      "workspace": {
+        "title": "Review, edit and approve",
+        "body": "The workspace has a tab for everything: ads (edit any line, make another version, approve), the plan, partners, PR, compliance and export.",
+        "where": "The tabs along the top of a campaign"
+      },
+      "results": {
+        "title": "Read the results honestly",
+        "body": "Results are simulated ranges, not promises. Try the what-if sliders to see what changes the outcome most.",
+        "where": "Campaign → Results"
+      },
+      "learn": {
+        "title": "Teach it with real results",
+        "body": "After your real ads run, drop in the export from your ads manager. AdTeam checks itself and gets better for the next campaign.",
+        "where": "Campaign → Real results, and the Learnings page"
+      },
+      "intro": {
+        "title": "Welcome to AdTeam",
+        "body": "AdTeam is a team of AI marketers that plans a whole campaign for your product, on your own computer. This tour takes a minute.",
+        "where": "You can open it again from Help"
+      }
+    }
   }
 }

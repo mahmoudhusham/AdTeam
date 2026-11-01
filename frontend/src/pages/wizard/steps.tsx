@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChipInput } from '../../components/ChipInput';
 import { GoalIcon, IconSparkle, IconUpload } from '../../components/icons';
@@ -28,6 +28,7 @@ import {
 export interface StepProps {
   product: Product;
   update: (patch: Partial<Product>) => void;
+  campaignId?: string;
   showErrors: boolean;
   issues: Issue[];
 }
@@ -198,17 +199,9 @@ export function ProductStep(props: StepProps) {
             />
           )}
         </Field>
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">{t('wizard.product.photos')}</span>
-          <div
-            aria-disabled="true"
-            data-testid="photo-dropzone"
-            className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border bg-surface-2 px-4 py-6 text-center text-muted"
-          >
-            <IconUpload className="size-6" />
-            <p className="text-sm">{t('wizard.product.photosLater')}</p>
-          </div>
-        </div>
+        {props.campaignId && (
+          <PhotoDrop campaignId={props.campaignId} product={p} update={update} />
+        )}
       </div>
       <HelpWriteDialog
         open={helpOpen}
@@ -216,6 +209,108 @@ export function ProductStep(props: StepProps) {
         name={p.name}
         onWritten={(description) => update({ description })}
       />
+    </div>
+  );
+}
+
+/** Drag-and-drop product photos (used first in the video, §7). Uploads right away. */
+function PhotoDrop({
+  campaignId,
+  product,
+  update,
+}: {
+  campaignId: string;
+  product: Product;
+  update: StepProps['update'];
+}) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const [over, setOver] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const imgs = product.assets?.product_images ?? [];
+  const add = useMutation({
+    mutationFn: async (files: File[]) => {
+      let list = imgs;
+      for (const f of files) list = (await api.addPhoto(campaignId, f)).product_images;
+      return list;
+    },
+    onSuccess: (list) => {
+      update({
+        assets: { logo: '', product_videos: [], ...product.assets, product_images: list },
+      });
+      toast(t('wizard.product.photosAdded', { count: list.length }), 'ok');
+    },
+    onError: (e) => toast(errorText(e, t('wizard.product.photoFailed')), 'danger'),
+  });
+  const clear = useMutation({
+    mutationFn: () => api.clearPhotos(campaignId),
+    onSuccess: () =>
+      update({ assets: { logo: '', product_videos: [], ...product.assets, product_images: [] } }),
+  });
+  const files = (list: FileList | null) => {
+    const ok = Array.from(list ?? []).filter((f) => /\.(jpe?g|png|webp)$/i.test(f.name));
+    if (ok.length) add.mutate(ok);
+    else if (list?.length) toast(t('wizard.product.photoFailed'), 'danger');
+  };
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium" id="photos-label">
+        {t('wizard.product.photos')}{' '}
+        <span className="font-normal text-muted">({t('common.optional')})</span>
+      </span>
+      <div
+        data-testid="photo-dropzone"
+        onDragOver={(e) => {
+          e.preventDefault();
+          setOver(true);
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setOver(false);
+          files(e.dataTransfer.files);
+        }}
+        className={cn(
+          'flex flex-col items-center gap-2 rounded-xl border-2 border-dashed px-4 py-6 text-center',
+          over ? 'border-accent bg-accent-soft' : 'border-border bg-surface-2 text-muted',
+        )}
+      >
+        <IconUpload className="size-6" />
+        <p className="text-sm">{t('wizard.product.photosDrop')}</p>
+        <input
+          ref={input}
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          aria-labelledby="photos-label"
+          data-testid="photo-input"
+          onChange={(e) => {
+            files(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={add.isPending}
+          onClick={() => input.current?.click()}
+        >
+          {add.isPending ? t('wizard.product.photosUploading') : t('wizard.product.photosPick')}
+        </Button>
+        {imgs.length > 0 && (
+          <p className="text-xs" data-testid="photo-count">
+            {t('wizard.product.photosCount', { count: imgs.length })}{' '}
+            <button
+              type="button"
+              className="font-medium text-accent-ink underline underline-offset-4"
+              onClick={() => clear.mutate()}
+            >
+              {t('wizard.product.photosClear')}
+            </button>
+          </p>
+        )}
+      </div>
     </div>
   );
 }

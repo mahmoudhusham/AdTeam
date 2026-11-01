@@ -1,0 +1,28 @@
+# Optional developer setup: AdTeam (API + worker), Ollama and an MLflow UI.
+#   docker compose up --build      then open http://localhost:8800/?token=dev-token
+# Not used by the installed app and not tested on the build machine (no Docker there).
+services:
+  ollama:
+    image: ollama/ollama:0.40.13
+    volumes: [ollama:/root/.ollama]
+    ports: ["11434:11434"]
+  adteam:
+    build: .
+    environment:
+      ADTEAM_OLLAMA_URL: http://ollama:11434
+      ADTEAM_TOKEN: dev-token
+    volumes: [adteam:/data]
+    depends_on: [ollama]
+  adteam-proxy:
+    # The API binds to 127.0.0.1 (auth design); share the network namespace and forward 8800.
+    image: alpine/socat:1.8.0.3
+    network_mode: service:adteam
+    command: TCP-LISTEN:8800,fork,reuseaddr TCP:127.0.0.1:8801
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.17.2
+    command: mlflow ui --host 0.0.0.0 --backend-store-uri sqlite:////data/app/mlflow.db
+    volumes: [adteam:/data]
+    ports: ["5000:5000"]
+volumes:
+  ollama:
+  adteam:

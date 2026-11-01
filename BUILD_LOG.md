@@ -9,9 +9,9 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 - [x] P2 App shell + GUI v1 (2026-10-31) → **demo stop: waiting for the human**
 - [x] P3 Full team (2026-10-31)
 - [~] P4 Simulator v2 (2026-11-01): built and tested; **open: `reports/validation.md` needs the Upworthy dataset (download not yet approved)**
-- [~] P5 Learning loop + team experiment (2026-11-01): built and tested; **open: the real-model lean11 vs full17 run (hours of CPU) and human blind ratings**
+- [~] P5 Learning loop + team experiment (2026-11-01): built and tested; **open: the real-model lean11 vs full17 run (hours of CPU) and human blind ratings** (see "How to change the default team" in the P5 report)
 - [x] P6 Video (2026-11-01): local pipeline, voice, sketch tier, fal adapter; **open: fal not tried against the real service (no key)**
-- [ ] P7 Ship it → **final demo stop**
+- [x] P7 Ship it (2026-11-01): installer, Settings, Help, notifications, first-run wizard; installed-app suite green → **final demo stop: waiting for the human**
 
 ## Decisions
 | Date | Decision | Why |
@@ -47,6 +47,14 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 | 2026-11-01 | P6: RTL captions via `arabic-reshaper` + `python-bidi` | Pillow's Windows wheels ship without libraqm (checked: `features.check('raqm')` is False). |
 | 2026-11-01 | P6: fal prompts only (never the user's photos); cost from `cloud_media` prices in settings; plan and run both check `max_spend_usd` against `<appdata>/spend.json`; run refuses if the price rose since the confirmation | §7 / §9.1 "no surprises". Model ids and prices (flux/schnell $0.003 per image, Kling v3 pro i2v $0.11/s) are config, not code. Not tried against real fal (no key). |
 | 2026-11-01 | P6: fake-team runs (demo, tests) render one 720p 9:16 video; the test suites use `ADTEAM_VIDEO__QUALITY=preview` | Keeps the demo fast (~15 s of rendering) and the test suites quick. |
+| 2026-11-01 | P7: the default team is one setting, `team_preset` (lean11 / full17 / custom) in `<appdata>/settings.json`, chosen in Settings -> Team; new campaigns copy it; `custom_team` holds the custom grouping; `team.yaml` only defines the presets | The overnight lean11-vs-full17 result must be a one-click (or one-line) change, with no code edit. Running campaigns keep the team stored on them. |
+| 2026-11-01 | P7: cloud keys stored DPAPI-encrypted (per Windows user) in `<appdata>/secrets.json`, put into the process environment for the providers; never returned by the API; left out of backups | No new dependency (ctypes), not plain text on disk, and a backup can't leak keys. |
+| 2026-11-01 | P7: paid cloud LLM runs: the start endpoint estimates the cost (calls per tier x ~2,500 in / 700 out tokens x prices in `cloud_prices`), answers 402 with the amount, and the wizard asks; the estimate is recorded in the spend ledger. Not an in-graph interrupt | Same "no surprises" result with far less graph risk the day before the deadline. Prices in config are marked unverified. |
+| 2026-11-01 | P7: Piper fallback runs Piper's VITS ONNX voices directly with onnxruntime + espeak-ng (from espeakng-loader), not the `piper-tts` package; voices are per-language add-ons (`piper-<lang>`, 20-63 MB) | `piper-tts` (piper1-gpl) is GPL-3.0 and adds a second espeak; the voices' own licences are per voice (shown). Verified with the 20 MB `de_DE-eva_k-x_low` voice (4.3 s clip in 5.6 s). Arabic (63 MB) not downloaded (over the 50 MB ask-first line); the GUI offers it. |
+| 2026-11-01 | P7: optional cloud voice = OpenAI-compatible `/audio/speech`, used only when no local voice fits, switched on in Settings behind a cost confirmation and the spending cap | §7 "optional cloud TTS adapter" without a new SDK. Untested against a real service (no key). |
+| 2026-11-01 | P7: "Open experiment tracker" opens an in-app page reading the local MLflow store; the full MLflow UI starts only if the full `mlflow` package is installed (developers) | The full package (Flask, pandas, pyarrow, scikit-learn...) is well over 50 MB and would bloat the installer. |
+| 2026-11-01 | P7: notifications via `desktop-notifier` 6.2 (maintained, WinRT toasts); closing the window keeps a running campaign alive in the background; a second launch opens a window onto the running copy (`instance.json`); the worker exits when its parent dies | §9.1 "you can close this window". The orphan-worker fix also explains the stray `python` processes seen in earlier sessions. |
+| 2026-11-01 | P7: installer = PyInstaller 6.22 onedir + Inno Setup 6.7.3, **per-user** (`PrivilegesRequired=lowest`, `{localappdata}\Programs\AdTeam`) | Installs silently with no admin prompt, which the acceptance test needs. Inno Setup 6.7.3 (May 2026, >2 weeks old, signed by Pyrsys B.V.) installed per-user in `%LOCALAPPDATA%\AdTeam-dev\InnoSetup6`; 7.x is newer but its 7.1.1 is 4 days old. |
 | 2026-11-01 | P6: photo upload lives in the video panel ("Add your photos"); the wizard's drag-and-drop is still P7 | The video's first visual source is the user's own photos (§7), so the upload had to exist now. |
 
 ## Phase reports
@@ -255,7 +263,12 @@ The review fixes are done on the backend side: answering a decision after a paus
 
 **Not done / known issues:**
 - `reports/team_experiment.md` currently comes from the **fake** LLM (labelled "pipeline check only"). The real run (2 products x 2 teams x 2 repeats, Speed, roughly 4-5 h of CPU) has not been run, and no human blind ratings exist yet. Run `uv run adteam experiment --llm ollama --preset speed --repeats 2`, then rate pairs in Compare and run `adteam experiment-report`.
-- Settings page is still a placeholder; the experiment wizard lives on Compare, and "Open experiment tracker" is P7.
+- Settings page is still a placeholder; the experiment wizard lives on Compare, and "Open experiment tracker" is P7. (Done in P7.)
+
+**How to change the default team after the overnight run** (P7):
+1. Run `uv run adteam experiment --llm ollama --preset speed --repeats 2`, rate the pairs in Compare -> Blind A/B, then `uv run adteam experiment-report`. Read the recommendation in `reports/team_experiment.md`.
+2. If it recommends full17: in the app, **Settings -> Team -> "Full team (17 agents)"** (one click). Or add one line to `%LOCALAPPDATA%\AdTeam\settings.json`: `"team_preset": "full17"`. Or set `ADTEAM_TEAM_PRESET=full17`.
+3. To change the shipped default for everyone, change one line in `adteam/config.py`: `team_preset: TeamPresetName = "lean11"` -> `"full17"`; the GUI, `adteam run` and `adteam team` all follow it (`team.yaml`'s `preset:` line is only a fallback for direct `load_team()` calls). Campaigns already started keep their team.
 - Playbook proposals depend on the small model filling an optional field; none may appear on real runs.
 - The e2e `test_full_journey` failed twice under heavy memory load (setup redirect timed out) and passed on a quiet machine.
 
@@ -294,3 +307,37 @@ The review fixes are done on the backend side: answering a decision after a paus
 - The new video panel was checked only in light mode at 1366 (lean mode); the full screenshot set ran without overflow failures.
 
 **Time:** about 2.5 h, mostly CPU-bound sketch benchmarks and test runs.
+
+### P7 Ship it for non-engineers - 2026-11-01
+**Built:**
+- **Settings page** (§9.2.10): Speed; **Team** (lean11 / full17 / custom, who-does-what per agent, a custom grouping editor validated server-side, "Compare the teams" -> experiment); AI engine per tier (local Ollama / Anthropic / OpenAI-compatible, model, service address); spending limit (raising it asks, with the amount); cloud keys (DPAPI-encrypted, never shown again); video (quality, shapes, voice, sketches, paid cloud voice behind a cost dialog); notifications; folders; **backup and restore** (one ZIP: databases via SQLite online backup, settings, learnings, learned priors, spend ledger, optionally campaign folders; restore re-points campaign folders); model updates (re-pull); **Open experiment tracker** (in-app MLflow run list); **Copy diagnostic info** (keys/tokens/home path redacted).
+- **Default team = one setting** (`team_preset` in `settings.json`), used by every new campaign, the CLI and `/api/team`; a custom team is frozen into the campaign folder on first use. How to switch after the overnight run: P5 report above.
+- **First-run wizard**: "Install the free AI engine" (asks with the size, downloads the official `OllamaSetup.exe` with progress, checks its Authenticode signature is Ollama's, opens it), a Voice step (add-on + sample player), a Cloud extras step ("Leave blank to stay free and offline"). Demo campaign as before.
+- **Help** (§9.2.11): guided tour (7 steps), FAQ (10), "What is a simulation and how much should I trust it?" (the "How sure is this?" links go there), and `docs/USER_GUIDE.md` rendered in the app with screenshots (`docs/guide/`).
+- **Notifications + background**: Windows toasts when a run is ready, needs you, or stops; closing the window keeps a run going; second launch reuses the running copy; worker exits with its parent.
+- **TODO(P7) stubs done**: Piper fallback voice (+ per-language voice add-ons, offered in the video panel), optional cloud voice adapter, paid-model cost confirmation (402 + wizard dialog; resumes don't re-charge; experiments refuse paid engines).
+- **Wizard photo drop** (deferred from P6), lazy-loaded secondary pages, toasts de-duplicated.
+- **Packaging**: `desktop/adteam.spec` (PyInstaller onedir, windowless), `desktop/installer.iss` (per-user, Start-menu + optional desktop shortcut, uninstaller, campaigns kept), `scripts/build_installer.py`, `scripts/installed_smoke.py`; CI gets an installer job; optional `Dockerfile` + `docker-compose.yml`.
+
+**Reviews (demo stop, lean mode: one run each):**
+- **spec-reviewer: PASS WITH GAPS.** Fixed: the windowless exe crashed at start (it really did, though not for the predicted reason: `scipy.stats` fails to import from PyInstaller's archive on Python 3.12.0 -> scipy collected as plain `.py`; stdout/stderr also redirected to `logs/console.log` when absent); resume/retry of a paid run got stuck on 402 and double-counted; experiments could run on a paid engine; a custom team could change under a paused campaign; the background app quit while a decision was waiting; downloaded Ollama installer not signature-checked. Not fixed (logged below): playbook edits in the installed app, SmartScreen screenshot, "Make another version" on a paid engine has no cost card.
+- **ui-tester:** layout, overflow and contrast fine in light/dark at both sizes. Fixed: tracker numbers now "likely X (could be Y-Z)" with currency and friendly team/speed names; tour step numbers; custom-team dialog row layout; "MLflow" jargon; stacked duplicate toasts; checklist wording. Weak-evidence checklist rows noted below.
+
+**Acceptance:** `scripts/build_installer.py` builds `dist/AdTeam-Setup.exe` (190 MB; PyInstaller + Inno Setup about 8 min here). `scripts/installed_smoke.py` installed it **silently in 44 s** (`/VERYSILENT /CURRENTUSER`, no admin prompt), then ran the **full Playwright suite against the installed `AdTeam.exe`: 11 passed** in 7.4 min (first-run wizard with mocked Ollama incl. the new voice and cloud-extras steps, new campaign, both decisions, demo campaign, every workspace tab, exports, real-results import, compare/blind A/B, team experiment, video, Settings incl. team switch, backup/restore, diagnostics, tracker, Help tour/guide, wizard photo drop, every screen at 1366x768 and 1920x1080 light/dark with no horizontal scroll), then uninstalled silently. The no-terminal checklist (38 rows) has a GUI path for every task.
+
+**Tests:** `pytest`: 155 passed (16 new in `tests/test_p7.py`). E2E: 11 passed in dev and 11 passed against the installed app after the review fixes. ruff clean; frontend lint clean, 34 Vitest, build OK.
+
+**Cuts and known issues (logged, nothing from the P7 acceptance list cut):**
+- No SmartScreen screenshot in the guide: a locally built installer has no Mark-of-the-Web, so SmartScreen never appears here; the guide describes the two clicks in words.
+- Real Ollama installer download/launch not run on this machine (Ollama is already installed); covered by a local mock test plus the signature check.
+- Piper verified with the 20 MB German voice only; Arabic (63 MB) not downloaded (ask-first rule). Cloud voice and fal still untested against real services (no keys).
+- Installed app: approved playbook edits are written into the install folder (no git there) and are lost on upgrade/uninstall and skipped by backups. TODO: user copy of playbooks in app data.
+- "Make another version" on a paid engine relies on the cap check only (no cost card).
+- Docker Compose written but not run (no Docker here); image tags unverified.
+- Checklist rows 8, 12, 13, 31, 35, 37 rely partly on manual or API-only evidence; the installed-app run uses the silent install, not the SmartScreen click-through.
+- Installer is unsigned (spec: "for now").
+- JS main chunk still ~860 kB (secondary pages split out).
+- About a dozen idle `python.exe` processes from earlier sessions (started 06:56-08:32, before this one) are still running; they look like orphaned workers from the old code (fixed now) and were left alone because this session didn't start them.
+
+**Time:** about 5 h, including four installer builds (~8 min each) and the installed-app run.
+- The real-model lean11 vs full17 experiment was **not** run (the user runs it overnight).

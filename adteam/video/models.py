@@ -61,15 +61,45 @@ SKETCH = ModelPack(
     "CreativeML OpenRAIL-M (Dreamshaper v7, LCM, OpenVINO int8)",
     "Private sketch images (LCM Dreamshaper v7, runs on this computer)",
 )
-PACKS = {p.key: p for p in (VOICE, SKETCH)}
+PIPER_URL = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+# Piper fallback voices (§7): languages Kokoro has no voice for, plus English if Kokoro fails.
+# language -> (voice path in the piper-voices repo, .onnx size in bytes). Licences vary per
+# voice: each voice's MODEL_CARD in that repo has its own.
+PIPER_VOICES: dict[str, tuple[str, int]] = {
+    "ar": ("ar/ar_JO/kareem/low/ar_JO-kareem-low", 63201294),
+    "de": ("de/de_DE/eva_k/x_low/de_DE-eva_k-x_low", 20628813),
+    "ru": ("ru/ru_RU/irina/medium/ru_RU-irina-medium", 63201294),
+    "tr": ("tr/tr_TR/dfki/medium/tr_TR-dfki-medium", 63201294),
+    "pl": ("pl/pl_PL/gosia/medium/pl_PL-gosia-medium", 63201294),
+    "uk": ("uk/uk_UA/lada/x_low/uk_UA-lada-x_low", 20628813),
+    "zh": ("zh/zh_CN/huayan/x_low/zh_CN-huayan-x_low", 20628813),
+    "fa": ("fa/fa_IR/amir/medium/fa_IR-amir-medium", 63531379),
+    "sv": ("sv/sv_SE/nst/medium/sv_SE-nst-medium", 63104526),
+    "vi": ("vi/vi_VN/vais1000/medium/vi_VN-vais1000-medium", 63201294),
+    "en": ("en/en_US/lessac/low/en_US-lessac-low", 63201294),
+}
+
+
+def _piper_pack(lang: str, rel: str, size: int) -> ModelPack:
+    folder, name = rel.rsplit("/", 1)
+    return ModelPack(f"piper-{lang}", f"piper/{name}", f"{PIPER_URL}{folder}/",
+                     ((f"{name}.onnx", size), (f"{name}.onnx.json", 0)),
+                     "See the voice's MODEL_CARD (rhasspy/piper-voices)",
+                     f"Fallback voice ({lang}, Piper)")
+
+
+PIPER = {lang: _piper_pack(lang, rel, size) for lang, (rel, size) in PIPER_VOICES.items()}
+PACKS = {p.key: p for p in (VOICE, SKETCH, *PIPER.values())}
 
 
 def status(settings: Settings) -> dict:
-    out = {}
-    for p in PACKS.values():
-        out[p.key] = {"installed": p.installed(settings), "size_mb": round(p.size / 1e6),
-                      "licence": p.licence, "what": p.what}
+    def one(p: ModelPack) -> dict:
+        return {"installed": p.installed(settings), "size_mb": round(p.size / 1e6),
+                "licence": p.licence, "what": p.what}
+
+    out: dict = {p.key: one(p) for p in (VOICE, SKETCH)}
     out["sketch"]["runtime"] = sketch_runtime_ok()
+    out["piper"] = {lang: {**one(p), "key": p.key} for lang, p in PIPER.items()}
     return out
 
 

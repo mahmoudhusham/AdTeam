@@ -20,6 +20,7 @@ from pydantic_settings import BaseSettings, JsonConfigSettingsSource, SettingsCo
 Provider = Literal["ollama", "anthropic", "openai_compatible", "fake"]
 Tier = Literal["strategic", "worker", "embed"]
 PresetName = Literal["speed", "balanced", "quality"]
+TeamPresetName = Literal["lean11", "full17", "custom"]
 
 
 def _default_app_data() -> Path:
@@ -143,6 +144,7 @@ class VideoSettings(BaseModel):
     crf: int = 23
     voice: bool = True  # local Kokoro voiceover when the voice model is installed
     sketches: bool = False  # private local "Sketch" images (P6, user-approved two-tier deviation)
+    cloud_voice: bool = False  # paid cloud voiceover (OpenAI-compatible /audio/speech), behind the cap
     music_dir: Path | None = None  # royalty-free music bed folder; default <appdata>/music
 
 
@@ -162,6 +164,18 @@ class CloudMedia(BaseModel):
     prices_checked: str = "2026-09 (fal pricing pages)"
 
 
+class CloudPrices(BaseModel):
+    """Paid AI prices used for the "costs money" confirmations. Config, not code; check before use."""
+
+    llm_input_usd_per_mtok: float = 3.0
+    llm_output_usd_per_mtok: float = 15.0
+    tts_model: str = "tts-1"
+    tts_voice: str = "alloy"
+    tts_base_url: str = "https://api.openai.com/v1"
+    tts_usd_per_mchar: float = 15.0
+    prices_checked: str = "not verified - check your provider's pricing page"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ADTEAM_", env_nested_delimiter="__", extra="ignore")
 
@@ -176,6 +190,14 @@ class Settings(BaseSettings):
     max_spend_usd: float = 0.0
     video: VideoSettings = Field(default_factory=VideoSettings)
     cloud_media: CloudMedia = Field(default_factory=CloudMedia)
+    cloud_prices: CloudPrices = Field(default_factory=CloudPrices)
+    # The team new campaigns use (Settings -> Team). Change it here or in settings.json:
+    # {"team_preset": "full17"}. custom_team = {agent_id: {title, roles, tier}} for "custom".
+    team_preset: TeamPresetName = "lean11"
+    custom_team: dict | None = None
+    notifications: bool = True  # Windows notification when a run finishes or needs you
+    ollama_installer_url: str = "https://ollama.com/download/OllamaSetup.exe"
+    ollama_installer_launch: bool = True  # tests turn this off
     temperature: float = 0.7
     team_file: Path | None = None  # defaults to the repo/bundle team.yaml
     learn_from_fake: bool = False  # tests only: let fake-LLM runs write to the learnings ledger

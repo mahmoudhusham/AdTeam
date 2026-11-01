@@ -164,7 +164,7 @@ def _video_html(v: dict) -> str:
 
     if v.get("status") != "rendered":
         return f"<p class=muted>Video: {e(v.get('error') or 'not made yet')}</p>"
-    voice = {"kokoro": "local voiceover", "captions_only_language": "captions only (no local voice for this language)",
+    voice = {"kokoro": "local voiceover", "piper": "local voiceover (Piper)", "cloud": "cloud voiceover (paid)", "captions_only_language": "captions only (no local voice for this language)",
              "captions_only_no_voice": "captions only (voice add-on not installed)"}.get(v.get("voice_mode"), "")
     tag = " · SKETCH, NOT FINAL" if v.get("sketch") else ""
     files = ", ".join(x["path"] for x in v.get("videos", []))

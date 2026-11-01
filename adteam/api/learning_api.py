@@ -290,6 +290,11 @@ def start_experiment(body: dict = Body(default={})):
         raise HTTPException(400, "Choose two teams and a speed setting.")
     repeats = min(max(int(body.get("repeats") or 1), 1), 3)
     backend = "fake" if body.get("backend") == "fake" else None
+    from adteam.api.settings_api import paid_run_estimate
+
+    if backend != "fake" and paid_run_estimate(get_settings(), preset) > 0:
+        raise HTTPException(409, "The team experiment runs many campaigns, so it only runs on the free "
+                                 "local AI engine. Switch the AI engine back in Settings first.")
     st = get_settings()
     eid = exp.queue_runs(st.db_path, st.campaigns_dir, teams, exp.example_products(), repeats, preset, backend)
     return exp.status(st.db_path, eid)
