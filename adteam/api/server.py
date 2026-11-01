@@ -453,6 +453,9 @@ def create_app(token: str, port_box: PortBox | None = None, *, testing: bool = F
     from adteam.api.learning_api import router as learning_router
 
     app.include_router(learning_router)
+    from adteam.api.video_api import router as video_router
+
+    app.include_router(video_router)
 
     # --- static frontend -----------------------------------------------------
 

@@ -91,6 +91,7 @@ def app_url(tmp_path_factory, mock_ollama):
         "ADTEAM_WORKER__PROVIDER": "fake",
         "ADTEAM_OLLAMA_URL": mock_ollama,
         "ADTEAM_FAKE_DELAY": "0.25",
+        "ADTEAM_VIDEO__QUALITY": "preview",
         "ADTEAM_LEARN_FROM_FAKE": "1",  # lets the fake team fill the ledger so the learning screens have content
         "PYTHONUNBUFFERED": "1",
     }

@@ -130,6 +130,37 @@ PRESETS: dict[str, Preset] = {
 
 EMBED_MODEL = "nomic-embed-text"
 
+VideoFormat = Literal["9:16", "1:1", "16:9"]
+
+
+class VideoSettings(BaseModel):
+    """Tier 0 local video (§7). 'standard' = 1080p, 'draft' = 720p, 'preview' = tiny (tests)."""
+
+    render: bool = True
+    quality: Literal["standard", "draft", "preview"] = "standard"
+    formats: list[VideoFormat] = Field(default_factory=lambda: ["9:16", "1:1", "16:9"])
+    fps: int = 30
+    crf: int = 23
+    voice: bool = True  # local Kokoro voiceover when the voice model is installed
+    sketches: bool = False  # private local "Sketch" images (P6, user-approved two-tier deviation)
+    music_dir: Path | None = None  # royalty-free music bed folder; default <appdata>/music
+
+
+class CloudMedia(BaseModel):
+    """Tier 1 cloud images/clips (§7), off by default and behind max_spend_usd.
+
+    Prices are per generated image / per second of clip, in USD, as listed by the provider.
+    Keep them here (or in settings.json), never in code; check them before raising the cap.
+    """
+
+    provider: Literal["fal"] = "fal"
+    still_model: str = "fal-ai/flux/schnell"
+    still_usd: float = 0.003
+    clip_model: str = "fal-ai/kling-video/v3/pro/image-to-video"
+    clip_usd_per_s: float = 0.11
+    clip_seconds: int = 5
+    prices_checked: str = "2026-09 (fal pricing pages)"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="ADTEAM_", env_nested_delimiter="__", extra="ignore")
@@ -143,6 +174,8 @@ class Settings(BaseSettings):
     worker: TierModel = Field(default_factory=TierModel)
     embed: TierModel = Field(default_factory=lambda: TierModel(model=EMBED_MODEL))
     max_spend_usd: float = 0.0
+    video: VideoSettings = Field(default_factory=VideoSettings)
+    cloud_media: CloudMedia = Field(default_factory=CloudMedia)
     temperature: float = 0.7
     team_file: Path | None = None  # defaults to the repo/bundle team.yaml
     learn_from_fake: bool = False  # tests only: let fake-LLM runs write to the learnings ledger
@@ -170,6 +203,10 @@ class Settings(BaseSettings):
     @property
     def logs_dir(self) -> Path:
         return self.app_data_dir / "logs"
+
+    @property
+    def models_dir(self) -> Path:
+        return self.app_data_dir / "models"
 
     def preset_obj(self, name: str | None = None) -> Preset:
         return PRESETS[name or self.preset]

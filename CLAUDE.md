@@ -13,6 +13,9 @@ RAM is the tight constraint: one model loaded at a time, `num_ctx` 6–12k, sequ
 - Node is portable (no admin) in `%LOCALAPPDATA%\AdTeam-dev\node` (v24 LTS). Run node/npm through
   `uv run python scripts/dev_env.py npm ...` so it is on PATH.
 - Models: `qwen3.5:4b` (Balanced/Quality), `qwen3.5:2b` (Speed), `nomic-embed-text` (embed).
+- Video add-ons (optional, from the Ads tab): Kokoro voice (121 MB) and the sketch model (1.1 GB) in
+  `%LOCALAPPDATA%\AdTeam\models`. A running `adteam serve` locks `adteam.exe`, so `uv sync` fails:
+  use `uv run --no-sync` / `uv pip install` until it is stopped.
 
 ## Common commands
 ```
@@ -80,6 +83,18 @@ Fake-LLM GUI for manual poking: set `ADTEAM_STRATEGIC__PROVIDER=fake`, `ADTEAM_W
   normal autopilot campaigns with `experiment_id`, hidden from Home, `learn=False`) + report.
   API in `adteam/api/learning_api.py`. Fake-LLM runs don't write to the ledger unless
   `ADTEAM_LEARN_FROM_FAKE=1` (tests/e2e), so the demo can't pollute a user's ledger.
+- `adteam/video/` (P6, §7): `render.py` (`render_campaign` never raises; visual priority user photos ->
+  cloud finals -> private sketches -> Pillow motion graphics), `assemble.py` (timeline that never cuts
+  the voice and lands in 15-30 s, Ken Burns, transitions, burned-in captions + `.vtt`, music ducking
+  from `<appdata>/music`, MoviePy + imageio-ffmpeg H.264 export, thumbnails), `frames.py` (Pillow
+  layers; RTL via arabic-reshaper + python-bidi since Pillow has no raqm here), `tts.py` (Kokoro int8
+  via kokoro-onnx, per scene; no voice for e.g. Arabic -> captions only), `sketch.py` (private local
+  LCM Dreamshaper v7 via openvino-genai, off by default, stamped "SKETCH - NOT FINAL", unloads Ollama
+  first), `models.py` (add-on downloads into `<appdata>/models`), `guard.py` (no real people, last gate
+  before any picture), `spend.py` (`<appdata>/spend.json` vs `max_spend_usd`), `adapters/fal.py`
+  (plan = exactly what is sent + cost; run re-checks the cap), `adapters/comfyui.py` (stub).
+  Runs in the `video_producer` step; re-renders and cloud finals are `video` / `video_final` Jobs
+  (`api/video_api.py`). Fake-team runs render one 720p 9:16 video; tests use `ADTEAM_VIDEO__QUALITY=preview`.
 - `adteam/report/markdown.py`: report.md. `adteam/outputs.py`: every §11 file writer.
 - `adteam/storage/`: SQLModel tables Campaign, Job, Event, Decision (WAL mode).
 - `adteam/api/`: `server.py` (FastAPI on 127.0.0.1:random port; `auth.py` pure-ASGI middleware

@@ -28,6 +28,10 @@ with no terminal, Python, YAML, Docker or config files. "Test" names the automat
 | 17d | Read partner shortlists and copy an outreach draft | Workspace → Partners → **Copy** (drafts only, never sent) | P3 | `test_full_journey` | covered |
 | 17e | Edit the press release, landing page or email copy | Workspace → PR / Ads & content → **Edit** / **Undo** | P3 | API test + manual | covered |
 | 17f | See simulated results with ranges | Workspace → Results | P3 | `test_full_journey` | covered |
+| 17g | Watch the video with captions, switch tall / square / wide, download it | Workspace → Ads & content → Video | P6 | `test_video_in_ads_tab` | covered |
+| 17h | Use my own product photos in the video and make it again | Ads & content → Video → **Add your photos** / **Make the video again** | P6 | `test_video_in_ads_tab` | covered |
+| 17i | Get the voice or private sketch add-on; hear the voice | Ads & content → Video → **Get it** (progress bar) / voice sample player | P6 | API test + manual | covered |
+| 17j | Make a final cloud version after seeing the cost | Ads & content → Video → **Make final version (cloud)…** → cost card → **Pay about $X and make it** | P6 | `test_video_in_ads_tab` (blocked at $0); fal mocked in `test_p6` | covered (not run against real fal: no key) |
 | 18 | Import real results | Add real results | P5 | — | not yet |
 | 19 | Compare campaigns / blind A/B | Compare | P5 | — | not yet |
 | 20 | Approve playbook changes | Learnings library | P5 | — | not yet |

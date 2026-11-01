@@ -28,6 +28,7 @@ import type {
 import { cn, safeId } from '../../lib/utils';
 import { buildAllCopyText, normalizeVariant, withPlatformNames } from '../../lib/workspace';
 import en from '../../locales/en.json';
+import { VideoPanel } from './VideoPanel';
 
 const pName = (id: string) => platformName(plainT, id, en.platforms);
 const named = (text: string) => withPlatformNames(text, en.platforms);
@@ -95,6 +96,7 @@ export function AdsTab({ campaign, arts }: { campaign: CampaignDetail; arts: Art
           status={status}
           onStatus={(index, s) => setAsset.mutate({ platform: p, index, status: s })}
         >
+          {sbPlatform === p && sb && <VideoPanel campaign={campaign} video={arts.video} />}
           {sbPlatform === p && sb && (
             <StoryboardView
               campaignId={campaign.id}
@@ -105,6 +107,7 @@ export function AdsTab({ campaign, arts }: { campaign: CampaignDetail; arts: Art
           )}
         </PlatformGroup>
       ))}
+      {sb && !sbPlatform && <VideoPanel campaign={campaign} video={arts.video} />}
       {sb && !sbPlatform && (
         <StoryboardView
           campaignId={campaign.id}
@@ -579,7 +582,6 @@ function StoryboardView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone="neutral">{t('ads.renderLater')}</Badge>
           <Button
             variant="secondary"
             size="sm"
@@ -659,7 +661,6 @@ function StoryboardView({
       {scrubbed && scrubbed.length > 0 && (
         <p className="text-xs text-muted">{t('ads.scrubbed', { names: scrubbed.join(', ') })}</p>
       )}
-      <p className="text-sm text-muted">{t('ads.videoLater')}</p>
     </Card>
   );
 }

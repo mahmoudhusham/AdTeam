@@ -228,7 +228,7 @@ def export_zip(cid: str):
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(folder.rglob("*")):
             rel = f.relative_to(folder)
-            if f.is_file() and rel.parts[0] not in skip:
+            if f.is_file() and not skip.intersection(rel.parts):  # also creative/images/_raw
                 z.write(f, rel.as_posix())
     return FileResponse(out, filename=out.name, media_type="application/zip")
 

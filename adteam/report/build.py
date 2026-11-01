@@ -159,6 +159,18 @@ def _img(p: Path) -> str:
     return f'<img alt="{e(p.stem)}" src="data:image/png;base64,{base64.b64encode(p.read_bytes()).decode()}">'
 
 
+def _video_html(v: dict) -> str:
+    from html import escape as e
+
+    if v.get("status") != "rendered":
+        return f"<p class=muted>Video: {e(v.get('error') or 'not made yet')}</p>"
+    voice = {"kokoro": "local voiceover", "captions_only_language": "captions only (no local voice for this language)",
+             "captions_only_no_voice": "captions only (voice add-on not installed)"}.get(v.get("voice_mode"), "")
+    tag = " · SKETCH, NOT FINAL" if v.get("sketch") else ""
+    files = ", ".join(x["path"] for x in v.get("videos", []))
+    return f"<p>Video: {v.get('duration_s', 0):.0f} s, {voice}{tag}. Files: {e(files)}</p>"
+
+
 def build_html(product, a: dict, charts: list[Path]) -> str:
     cur = product.budget.currency
     sim = a.get("simulation") or {}
@@ -236,7 +248,7 @@ def build_html(product, a: dict, charts: list[Path]) -> str:
                      "<table><tr><th>#</th><th>Visual</th><th>Voiceover</th><th>On screen</th><th>Seconds</th></tr>"
                      + "".join(f"<tr><td>{i + 1}</td><td>{e(x['visual'])}</td><td>{e(x['voiceover'])}</td><td>{e(x['on_screen_text'])}</td><td>{x['duration_s']:g}</td></tr>"
                                for i, x in enumerate(sb.get("scenes", []))) + "</table>"
-                     + f"<p class=muted>End card: {e(sb.get('end_card'))}. Video rendering arrives in a later version.</p>")
+                     + f"<p class=muted>End card: {e(sb.get('end_card'))}.</p>" + _video_html(a.get("video") or {}))
     mp = a.get("media_plan") or {}
     parts.append("<h2>Media plan (Media Planner)</h2><table><tr><th>Platform</th><th>Placement</th><th>Share</th><th>Budget</th><th>Freq. cap</th><th>Why</th></tr>"
                  + "".join(f"<tr><td>{e(x['platform'])}</td><td>{e(x['placement'])}</td><td>{x['budget_share']:.0%}</td>"

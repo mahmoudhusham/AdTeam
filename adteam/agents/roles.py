@@ -456,14 +456,30 @@ def art_director(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
     return {"storyboard": sb.model_dump(), "storyboard_scrubbed": removed}
 
 
-def video_producer_code(ctx: RunContext, state: dict) -> dict:
-    """lean11: plain code. Rendering arrives in P6; for now record the render plan."""
-    sb = state["artifacts"].get("storyboard") or {}
+def video_producer_code(ctx: RunContext, state: dict, edl: dict | None = None) -> dict:
+    """lean11: plain code that renders the storyboard into videos (§7 tier 0)."""
+    from adteam.video.render import render_campaign
+
+    a = state["artifacts"]
+    sb = a.get("storyboard") or {}
     total = sum(s.get("duration_s", 0) for s in sb.get("scenes", []))
-    plan = {"status": "planned", "renders_in": "P6", "platform": sb.get("platform"),
-            "duration_s": total, "formats": ["9:16", "1:1", "16:9"]}
+    plan = {"status": "planned", "platform": sb.get("platform"),
+            "duration_s": total, "formats": list(ctx.settings.video.formats)}
     outputs.write_json(ctx.campaign_dir / "creative" / "video" / "render_plan.json", plan)
-    return {"video_plan": plan}
+    who = ctx.team.agent_for("video_producer") or ctx.team.agent_for("art_director") or "video_producer"
+    settings = ctx.settings
+    if ctx.backend == "fake" and settings.video.quality == "standard":
+        # demo / fake-team runs: one 720p video keeps the demo quick
+        settings = settings.model_copy(update={"video": settings.video.model_copy(
+            update={"quality": "draft", "formats": ["9:16"]})})
+    video = render_campaign(settings, ctx.campaign_dir, ctx.product,
+                            {**a, "edit_decisions": edl or a.get("edit_decisions")},
+                            progress=lambda m: ctx.say(who, "working", m))
+    if video.get("status") == "rendered":
+        ctx.say(who, "working", f"The {round(video['duration_s'])}-second video is ready")
+    elif video.get("status") in ("failed", "blocked"):
+        ctx.say(who, "working", video["error"])
+    return {"video_plan": plan, "video": video}
 
 
 def video_producer(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
@@ -476,8 +492,8 @@ def video_producer(ctx: RunContext, agent: AgentSpec, state: dict) -> dict:
         f"a music cue.\n\nSCENES\n{scenes}",
         message="The Video Producer is planning the edit",
     )
-    out = video_producer_code(ctx, state)
     outputs.write_json(ctx.campaign_dir / "creative" / "video" / "edit_decisions.json", edl.model_dump())
+    out = video_producer_code(ctx, state, edl.model_dump())
     return {**out, "edit_decisions": edl.model_dump()}
 
 

@@ -10,7 +10,7 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 - [x] P3 Full team (2026-10-31)
 - [~] P4 Simulator v2 (2026-11-01): built and tested; **open: `reports/validation.md` needs the Upworthy dataset (download not yet approved)**
 - [~] P5 Learning loop + team experiment (2026-11-01): built and tested; **open: the real-model lean11 vs full17 run (hours of CPU) and human blind ratings**
-- [ ] P6 Video
+- [x] P6 Video (2026-11-01): local pipeline, voice, sketch tier, fal adapter; **open: fal not tried against the real service (no key)**
 - [ ] P7 Ship it → **final demo stop**
 
 ## Decisions
@@ -40,6 +40,14 @@ plan once (2026-10-31) and answered three setup questions; everything else is re
 | 2026-11-01 | P5: fake-LLM runs and demo don't write to the ledger/proposals (`ADTEAM_LEARN_FROM_FAKE=1` for tests); experiment runs use `learn=False` | The demo must not pollute a user's ledger; experiment runs must not learn from each other. |
 | 2026-11-01 | P5: the experiment's default only changes on a recommendation (>=6 decisive blind ratings, >=65% wins, Critic not >0.2 worse, not >1.5x slower); team.yaml is never edited automatically | Spec: change only if data supports it. |
 | 2026-11-01 | P5: hypotheses can be marked held up/didn't only after real results are imported for that campaign | Only real results may validate or refute. |
+| 2026-11-01 | P6: two image tiers (user-approved deviation from §0/§7 "no local diffusion"): private local **Sketch** tier (LCM Dreamshaper v7 int8 via `openvino-genai`, 1.1 GB, off by default, stamped "SKETCH - NOT FINAL", Ollama unloaded first) + cloud **Final** tier (fal) | The user doesn't want early ideas to leave the machine. Licence: CreativeML OpenRAIL-M (commercial use OK with its use restrictions). Measured 190-230 s per 512x768 image on this laptop (CPU was capped at ~1 GHz at the time), so it stays opt-in, per render, with the time shown. Its 1.2 GB safety-checker was not downloaded; the §8 prompt gate (`video/guard.py`) runs before every image instead. |
+| 2026-11-01 | P6: Kokoro `kokoro-v1.0.int8.onnx` (92 MB) + voices (28 MB), Apache-2.0, as an optional add-on download | int8 is a third of the fp32 size and fast on CPU (~1.8x real time here). espeak-ng comes from the `espeakng-loader` wheel, so no system install. No Kokoro voice for Arabic: captions only, as §7 allows. Piper fallback and cloud TTS are TODO(P7). |
+| 2026-11-01 | P6: frames drawn in Pillow, fed to MoviePy as a frame function (not MoviePy `TextClip`/`resize` effects); captions also written as `.vtt` | Much faster on CPU: three 1080p formats with voice render in ~57 s. The `.vtt` gives the GUI player a captions track for accessibility. |
+| 2026-11-01 | P6: timeline never cuts the voice; if the voice runs past 30 s it is re-synthesised up to 1.3x faster; slack is trimmed before that | Captions stay synced and the ad lands in 15-30 s. |
+| 2026-11-01 | P6: RTL captions via `arabic-reshaper` + `python-bidi` | Pillow's Windows wheels ship without libraqm (checked: `features.check('raqm')` is False). |
+| 2026-11-01 | P6: fal prompts only (never the user's photos); cost from `cloud_media` prices in settings; plan and run both check `max_spend_usd` against `<appdata>/spend.json`; run refuses if the price rose since the confirmation | §7 / §9.1 "no surprises". Model ids and prices (flux/schnell $0.003 per image, Kling v3 pro i2v $0.11/s) are config, not code. Not tried against real fal (no key). |
+| 2026-11-01 | P6: fake-team runs (demo, tests) render one 720p 9:16 video; the test suites use `ADTEAM_VIDEO__QUALITY=preview` | Keeps the demo fast (~15 s of rendering) and the test suites quick. |
+| 2026-11-01 | P6: photo upload lives in the video panel ("Add your photos"); the wizard's drag-and-drop is still P7 | The video's first visual source is the user's own photos (§7), so the upload had to exist now. |
 
 ## Phase reports
 
@@ -250,3 +258,39 @@ The review fixes are done on the backend side: answering a decision after a paus
 - Settings page is still a placeholder; the experiment wizard lives on Compare, and "Open experiment tracker" is P7.
 - Playbook proposals depend on the small model filling an optional field; none may appear on real runs.
 - The e2e `test_full_journey` failed twice under heavy memory load (setup redirect timed out) and passed on a quiet machine.
+
+### P6 Video - 2026-11-01
+**Built:**
+- **`adteam/video/`** (§7 tier 0):
+  - `render.py`: storyboard -> per-scene voiceover -> visuals (user photos -> cloud finals -> private sketches -> Pillow motion graphics) -> 9:16 / 1:1 / 16:9 H.264 (CRF 23, veryfast) + JPG thumbnails + `.vtt` + `video.json`.
+  - `assemble.py`: timeline that follows the storyboard and the full17 Video Producer's EDL (pace, transitions), never cuts the voice and lands in 15-30 s. Also Ken Burns pan/zoom, cut/fade/slide/zoom transitions, captions burned in per voice chunk, a logo/CTA end card, and an optional music bed from `<appdata>/music` ducked under speech.
+  - `tts.py`: Kokoro int8 voice. `frames.py`: Pillow layers, brand palette from the brief, RTL shaping.
+- **Sketch tier** (user-approved deviation, see Decisions): `sketch.py` with openvino-genai. It is off by default, every image is stamped, and the LLM is unloaded first.
+- **Tier 1:** `adapters/fal.py` (plan with exact prompts and cost, then run; re-checks the spending cap and the confirmed price) and `spend.py` (spend ledger). Tier 2: `adapters/comfyui.py` stub (`NotImplementedError`).
+- **Guardrail:** `guard.py` blocks real or famous people before any picture is made, locally or in the cloud. A storyboard naming a celebrity ends as video status "blocked" with no file written.
+- **Pipeline:** the `video_producer` step renders (code in lean11; in full17 the LLM EDL drives it). A video failure never sinks the campaign. Re-renders and cloud finals are worker jobs (`video`, `video_final`).
+- **API** (`api/video_api.py`): add-on status and resumable downloads (SSE), voice sample, make again (optionally with sketches), final-plan / final (409 while the cap is $0 or no key), photo upload.
+- **GUI:** a Video panel in Ads & content.
+  - Player with a format switch and a captions track.
+  - Downloads (each format, captions, voiceover).
+  - "Add your photos", "Use private sketches", "Make the video again".
+  - Add-on downloads with progress, plus a voice sample player.
+  - "Make final version (cloud)" card showing exactly what is sent, the cost and the remaining limit.
+- The report shows the video line; the ZIP skips unstamped sketch copies.
+
+**Acceptance (on this CPU):** the demo campaign rendered a **15.0 s vertical 1080x1920 video with a Kokoro voiceover (AAC) and synced burned-in captions** (all three formats in 57 s; a 720p demo render takes 15 s). It plays in the GUI Ads tab (checked in the browser: duration 15 s, 1080 wide, captions track loaded). The sketch path was also run end to end: 3 private sketches plus 3 formats took 730 s.
+
+**Tests:**
+- `pytest`: **139 passed**, 14 new in `tests/test_p6.py`. They cover: timeline 15-30 s and voice never cut, EDL followed, captions-only render in 3 formats, voice-synced scenes, Arabic captions-only and RTL shaping, photos first, celebrity blocked, sketch guard before the model, the sketch stamp, fal refused at a $0 cap and run against a mocked fal, spend ledger, resumable downloads, full17 pipeline + report, and the video API end to end.
+- E2E: **8 passed**, including the new `tests/e2e/test_video.py` (plays, switch to 16:9, add photo -> re-render uses it, final card blocked at $0). Screenshots `40_video_player`, `41_video_final_card`.
+- ruff clean; frontend lint clean, 34 Vitest, build OK.
+
+**Not done / known issues:**
+- fal never called for real (no `FAL_KEY`; model ids and prices are config, last checked 2026-09). The key field belongs to Settings (P7); today it's the `FAL_KEY` environment variable.
+- Piper fallback and cloud TTS: TODO(P7). Arabic, Japanese, Chinese and other languages without a Kokoro voice get captions only.
+- Sketch speed: 3-4 min per image on this laptop while the CPU sat at ~1 GHz (power or thermal cap; another process, `find.exe /`, was using a core). Fine for opt-in, not for every run.
+- No storyboard editing in the GUI yet; "Make the video again" re-renders the same storyboard.
+- The motion-graphic look is plain (gradient + shapes + bold type); the user's photos or sketches make it far better.
+- The new video panel was checked only in light mode at 1366 (lean mode); the full screenshot set ran without overflow failures.
+
+**Time:** about 2.5 h, mostly CPU-bound sketch benchmarks and test runs.

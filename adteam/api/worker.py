@@ -125,9 +125,60 @@ def run_variant_job(job: Job) -> None:
         _set(job, status="error", finished=time.time(), error_plain=_plain_error(e), error_detail=str(e))
 
 
+def run_video_job(job: Job) -> None:
+    """Make the video again (optionally with private sketches), or the paid cloud final version."""
+    from adteam.campaign import load_artifacts, snapshot_artifacts
+    from adteam.llm.base import SpendCapError
+    from adteam.product import Product
+    from adteam.video.render import render_campaign
+
+    settings = get_settings()
+    with session(_db()) as s:
+        camp = s.get(Campaign, job.campaign_id)
+    _set(job, status="running", started=time.time(), heartbeat=time.time())
+    payload = json.loads(job.payload_json or "{}")
+    folder = Path(camp.folder)
+    product = Product.model_validate(camp.product)
+    arts = load_artifacts(folder)
+    who = "video_producer" if camp.team_preset == "full17" else "art_director"
+    vs = settings.video.model_copy(update={"sketches": bool(payload.get("sketches"))})
+    st = settings.model_copy(update={"video": vs})
+
+    def say(m: str) -> None:
+        _event(camp.id, job.id, who, "working", m)
+        _set(job, heartbeat=time.time())
+
+    try:
+        video = dict(arts.get("video") or {})
+        if job.kind == "video_final":
+            from adteam.video.adapters import fal
+
+            say("Making the final pictures in the cloud (fal.ai)")
+            finals = fal.run(st, arts.get("storyboard") or {}, folder, clips=bool(payload.get("clips")),
+                             confirmed_usd=float(payload.get("confirmed_usd") or 0), campaign_id=camp.id)
+            video["finals"] = {str(k): {kk: str(vv) for kk, vv in v.items()} for k, v in finals.items()}
+            arts["video"] = video
+        new = render_campaign(st, folder, product, arts, progress=say)
+        if video.get("finals") and "finals" not in new:
+            new["finals"] = video["finals"]
+        arts["video"] = new
+        snapshot_artifacts(folder, arts)
+        if new.get("status") != "rendered":
+            raise RuntimeError(new.get("error") or "video not rendered")
+        _set(job, status="done", finished=time.time())
+        _event(camp.id, job.id, who, "done", "The new video is ready.")
+    except SpendCapError as e:
+        _set(job, status="error", finished=time.time(), error_plain=str(e))
+    except Exception as e:  # noqa: BLE001
+        plain = str(e) if isinstance(e, RuntimeError) and str(e) != "video not rendered" else _plain_error(e)
+        _set(job, status="error", finished=time.time(), error_plain=plain, error_detail=repr(e)[:500])
+
+
 def run_job(job: Job) -> None:
     if job.kind == "variant":
         return run_variant_job(job)
+    if job.kind in ("video", "video_final"):
+        return run_video_job(job)
     from adteam.agents.factory import load_team
     from adteam.campaign import open_checkpointer, run_campaign
     from adteam.llm import AgentOutputError

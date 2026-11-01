@@ -572,7 +572,6 @@
     "reviewRevise": "Revise",
     "storyboard": "Storyboard",
     "storyboardMeta": "{{platform}} · {{n}} scenes · about {{s}} seconds",
-    "renderLater": "Video rendering arrives in a later version",
     "visualSystem": "Look and feel",
     "scene": "Scene {{n}}",
     "seconds_one": "{{count}} second",
@@ -585,7 +584,6 @@
     "imagePrompts": "Image ideas for each scene",
     "imagePromptsHint": "Descriptions you can give a designer or an image tool. They never show real, identifiable people.",
     "scrubbed": "We replaced these names with generic people, because ads must not show real people: {{names}}.",
-    "videoLater": "Video rendering arrives in a later version. For now, use the storyboard as a brief for your video.",
     "landingEmail": "Landing page and email",
     "landingPage": "Landing page",
     "landingHeadline": "Headline",
@@ -1103,5 +1101,63 @@
     },
     "winsOf": "{{w}} of {{n}}",
     "simNote": "Simulated results are a sanity check only, not a measure of quality."
+  },
+  "video": {
+    "title": "Video",
+    "notYet": "The video hasn't been made yet.",
+    "meta": "{{s}}-second ad · {{voice}}",
+    "voiceLocal": "voiceover made on this computer",
+    "voiceNone": "captions only (get the voice add-on below for a voiceover)",
+    "voiceNoLanguage": "captions only (there's no local voice for this language yet)",
+    "sketchBadge": "Sketch – not final",
+    "finalBadge": "Final pictures (cloud)",
+    "sketchNote": "Some scenes use private sketches made on this computer. They're marked “Sketch – not final” so nobody mistakes them for finished art.",
+    "formats": "Video shape",
+    "format": {
+      "9x16": "Tall 9:16",
+      "1x1": "Square 1:1",
+      "16x9": "Wide 16:9"
+    },
+    "captions": "Captions",
+    "captionsNote": "Captions are burned into the video so it works with the sound off (most people scroll muted). Tall is for TikTok, Reels and Shorts; square for feeds; wide for YouTube and websites.",
+    "downloadFormat": "Download {{f}}",
+    "downloadCaptions": "Captions file",
+    "downloadVoice": "Voiceover",
+    "changeTitle": "Change the video",
+    "addPhotos": "Add your photos",
+    "photosNone": "No photos yet: scenes use designed backgrounds.",
+    "photosCount_one": "{{count}} photo added. It's used first. Click “Make the video again” to use it.",
+    "photosCount_other": "{{count}} photos added. They're used first. Click “Make the video again” to use them.",
+    "photosAdded": "Photos added.",
+    "photoFailed": "That photo couldn't be added.",
+    "useSketches": "Use private sketches for the scenes",
+    "useSketchesHint": "Pictures drawn by a small AI on this computer; nothing leaves your machine. Slow: about 3–4 minutes per scene here.",
+    "makeAgain": "Make the video again",
+    "working": "Working on it…",
+    "makeFinal": "Make final version (cloud)…",
+    "ready": "The new video is ready.",
+    "failed": "The video couldn't be made. Please try again.",
+    "addonsTitle": "Optional add-ons (one-time downloads)",
+    "addonGet": "Get it ({{mb}} MB)",
+    "addonStopped": "The download stopped. Try again; it continues where it left off.",
+    "licence": "Licence: {{l}}",
+    "addon": {
+      "voice": {
+        "title": "Voiceover voice",
+        "body": "A natural voice that reads the script, made entirely on this computer."
+      },
+      "sketch": {
+        "title": "Private sketch pictures",
+        "body": "A small picture-drawing AI that runs on this computer, so early ideas never leave it. Big download; slow on laptops."
+      }
+    },
+    "voiceSample": "Hear the voice:",
+    "finalTitle": "Make the final version in the cloud?",
+    "finalBody": "A cloud service (fal.ai) draws a finished picture for every scene, and can animate them. It costs money and the scene descriptions are sent to it.",
+    "finalClips": "Also animate each scene ({{s}}-second clips; much more expensive)",
+    "finalLimit": "${{left}} left of your ${{limit}} spending limit. Prices last checked {{checked}}.",
+    "finalSends": "Exactly what is sent:",
+    "finalPrivacy": "Only these descriptions. Your photos and other files stay on this computer.",
+    "finalConfirm": "Pay about ${{cost}} and make it"
   }
 }

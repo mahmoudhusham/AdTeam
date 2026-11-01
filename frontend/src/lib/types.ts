@@ -216,7 +216,10 @@ export interface SimSummary {
   };
   all_in?: Record<string, Range>;
   creative?: {
-    ranking: Record<string, { order: number[]; multipliers: number[]; texts: string[]; ctr_mult: number }>;
+    ranking: Record<
+      string,
+      { order: number[]; multipliers: number[]; texts: string[]; ctr_mult: number }
+    >;
     panel: {
       mean_intent: number;
       cvr_mult: number;
@@ -246,7 +249,11 @@ export type Optimization =
   | {
       applied: true;
       day: number;
-      decision: { day: number; move: { from: string; to: string; amount: number } | null; rotate: string[] };
+      decision: {
+        day: number;
+        move: { from: string; to: string; amount: number } | null;
+        rotate: string[];
+      };
       without: { conversions: Range; cpa: Range | null };
       with: { conversions: Range; cpa: Range | null };
       uplift_pct: Range;
@@ -313,11 +320,11 @@ export interface Artifacts {
   storyboard_scrubbed?: string[];
   video_plan?: {
     status: string;
-    renders_in: string;
     platform: string;
     duration_s: number;
     formats: string[];
   };
+  video?: VideoArtifact;
   partners?: { partners: Partner[]; rationale: string };
   pr_kit?: PrKit;
   asset_review?: {
@@ -615,3 +622,51 @@ export interface SensitivityRow {
 }
 
 export type JobStatus = { status: 'queued' | 'running' | 'done' | 'error'; error: string | null };
+
+export type VideoFormat = '9:16' | '1:1' | '16:9';
+
+export interface VideoArtifact {
+  status: 'rendered' | 'skipped' | 'blocked' | 'failed';
+  platform?: string;
+  duration_s?: number;
+  videos?: { format: VideoFormat; path: string; thumb: string; width: number; height: number }[];
+  captions?: string;
+  voiceover?: string | null;
+  voice_mode?: 'kokoro' | 'captions_only_language' | 'captions_only_no_voice';
+  language?: string;
+  visuals?: string[];
+  sketch?: boolean;
+  final?: boolean;
+  music?: boolean;
+  render_seconds?: number;
+  error?: string;
+}
+
+export interface VideoAddOn {
+  installed: boolean;
+  size_mb: number;
+  licence: string;
+  what: string;
+  runtime?: boolean;
+}
+
+export interface VideoModels {
+  voice: VideoAddOn;
+  sketch: VideoAddOn;
+  spent_usd: number;
+  spend_limit_usd: number;
+}
+
+export interface FinalPlan {
+  provider: string;
+  prompts: string[];
+  scenes: number;
+  clips: boolean;
+  clip_seconds: number;
+  cost_usd: number;
+  prices_checked: string;
+  spend_limit_usd: number;
+  spend_left_usd: number;
+  sends: string;
+  blocked: string | null;
+}

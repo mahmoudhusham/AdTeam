@@ -118,7 +118,7 @@ Other fixed assumptions:
 | Strategist (+ Critic) | strategy.md, reviews/strategy_critique.json |
 | Creative Director (+ Critic) | concepts.md, reviews/concept_critique.json, reviews/asset_review.json |
 | Copywriter / Social media | creative/copy/*.json, social_calendar.csv |
-| Art Director / Video producer | creative/storyboards/*.json, creative/images/image_prompts.json, creative/video/render_plan.json |
+| Art Director / Video producer | creative/storyboards/*.json, creative/images/image_prompts.json, creative/video/*.mp4 (+ .jpg thumbnails, .vtt captions), render_plan.json |
 | Media Planner | media_plan.csv, media_plan.md |
 | Partnerships / PR | partners.csv, outreach/*.md (drafts, never sent), pr_kit.md |
 | Marketing ops | tracking_plan.csv, results_import_template.csv |

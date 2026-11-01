@@ -189,3 +189,18 @@ def estimate_minutes(settings: Settings, preset: str, measured: dict | None = No
     return {"minutes": round(mins, 1), "low": round(mins * 0.8, 1), "high": round(mins * 1.3, 1),
             "calls": calls_per_run(preset), "model": " + ".join(dict.fromkeys(models)),
             "measured": was_measured}
+
+
+def unload_ollama(settings: Settings) -> list[str]:
+    """Ask Ollama to drop every loaded model now (keep_alive 0) to free RAM for media work."""
+    dropped = []
+    try:
+        with httpx.Client(base_url=settings.ollama_url, timeout=10) as c:
+            for m in c.get("/api/ps").json().get("models", []):
+                name = m.get("name") or m.get("model")
+                if name:
+                    c.post("/api/generate", json={"model": name, "keep_alive": 0})
+                    dropped.append(name)
+    except (httpx.HTTPError, ValueError):
+        pass  # Ollama not running: nothing to free
+    return dropped

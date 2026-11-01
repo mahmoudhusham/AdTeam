@@ -21,6 +21,8 @@ import type {
   SimSummary,
   SystemInfo,
   TeamInfo,
+  FinalPlan,
+  VideoModels,
 } from './types';
 
 import { plainT } from '../i18n';
@@ -181,7 +183,28 @@ export const api = {
   startExperiment: (body: { preset: string; repeats: number; backend?: string }) =>
     req<ExperimentStatus>('POST', '/api/experiments', body),
   experimentReport: () => req<ExperimentReport>('GET', '/api/experiments/report'),
+
+  // video (P6)
+  videoModels: () => req<VideoModels>('GET', '/api/video/models'),
+  makeVideo: (id: string, sketches: boolean) =>
+    req<{ job_id: string }>('POST', `/api/campaigns/${id}/video`, { sketches }),
+  finalPlan: (id: string, clips: boolean) =>
+    req<FinalPlan>('GET', `/api/campaigns/${id}/video/final-plan?clips=${clips}`),
+  makeFinal: (id: string, clips: boolean, confirmedUsd: number) =>
+    req<{ job_id: string }>('POST', `/api/campaigns/${id}/video/final`, {
+      clips,
+      confirmed_usd: confirmedUsd,
+    }),
+  addPhoto: (id: string, file: File) =>
+    rawPut<{ product_images: string[] }>(`/api/campaigns/${id}/photos`, file),
+  clearPhotos: (id: string) =>
+    req<{ product_images: string[] }>('DELETE', `/api/campaigns/${id}/photos`),
 };
+
+/** A file URL usable in <video>/<audio>/<track> src (they can't send the auth header). */
+export function mediaUrl(id: string, relPath: string, bust?: number): string {
+  return `${fileUrl(id, relPath)}&token=${encodeURIComponent(token)}${bust ? `&v=${bust}` : ''}`;
+}
 
 /** PUT a file as the raw request body (the API reads its name from X-Filename). */
 async function rawPut<T>(path: string, file: File): Promise<T> {
