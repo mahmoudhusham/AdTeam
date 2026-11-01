@@ -193,6 +193,35 @@ def diagnostics(settings: Settings) -> str:
     return redact("\n".join(lines))
 
 
+def self_check(settings: Settings, *, sketch: bool = False) -> dict:
+    """Load the native media libraries and make real output with whatever add-ons are installed.
+
+    A broken bundle crashes the process here, so the caller checks the exit code as well. Only
+    reads the models; used by ``AdTeam.exe --self-check`` and scripts/installed_smoke.py.
+    """
+    import onnxruntime
+
+    from adteam.video import tts
+    from adteam.video.models import SKETCH, sketch_runtime_ok
+
+    out = {"version": VERSION, "onnxruntime": onnxruntime.__version__, "voice": "skipped: no voice installed",
+           "sketch": "skipped"}
+    engine = tts.engine_for(settings, "en")
+    if engine in ("kokoro", "piper"):
+        v = tts.synth(settings, "This is a short voice check.", "en", 1.0, engine)
+        if v.seconds <= 0:
+            raise RuntimeError("the voice made no sound")
+        out["voice"] = f"{engine}: {v.seconds:.1f} s"
+    if sketch and SKETCH.installed(settings) and sketch_runtime_ok():
+        from adteam.video import sketch as sk
+
+        with tempfile.TemporaryDirectory() as d:
+            sk.generate(settings, "a simple blue coffee cup on a table", Path(d) / "check.png")
+            sk.unload()
+        out["sketch"] = "ok"
+    return out
+
+
 def setup_logging(settings: Settings, name: str) -> None:
     """Rotating log file in <appdata>/logs (read by diagnostics)."""
     import logging

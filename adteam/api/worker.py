@@ -15,7 +15,7 @@ import time
 import traceback
 from pathlib import Path
 
-from sqlmodel import select
+from sqlmodel import col, select
 
 from adteam.config import get_settings
 from adteam.storage import Campaign, Decision, Event, Job, session
@@ -23,6 +23,7 @@ from adteam.storage import Campaign, Decision, Event, Job, session
 log = logging.getLogger("adteam.worker")
 POLL_SECONDS = 0.5
 STALE_SECONDS = 60
+MAX_JOB_CRASHES = 2
 
 
 class Stop(Exception):
@@ -295,6 +296,34 @@ def _decision_message(kind: str) -> str:
         "approve_brief": "The Account Director needs you to check the brief.",
         "pick_concept": "The Creative Director needs you to pick a concept.",
     }.get(kind, "The team needs a decision from you.")
+
+
+def note_worker_crash(crashes: dict[str, int], exitcode: int | None, *, give_up: bool = False) -> None:
+    """The worker process died (the API process calls this). Without it, its job says 'running' forever.
+
+    The first crash of a job is left for the next worker to resume from its checkpoint. A second
+    crash at the same job stops it with an error, so one bad step can't crash-loop unseen. With
+    ``give_up`` no worker will come back, so waiting jobs get an error too.
+    """
+    plain = ("AdTeam's background worker stopped unexpectedly at this step. Your progress is saved. "
+             "Press Retry. If it happens again, restart AdTeam and send the diagnostic info from Settings.")
+    states = ["running", "queued"] if give_up else ["running"]
+    with session(_db()) as s:
+        for j in s.exec(select(Job).where(col(Job.status).in_(states))).all():
+            crashes[j.id] = crashes.get(j.id, 0) + 1
+            if not give_up and crashes[j.id] < MAX_JOB_CRASHES:
+                s.add(Event(campaign_id=j.campaign_id, job_id=j.id, agent="account_director", status="working",
+                            message="The background worker stopped unexpectedly. Restarting it and carrying on."))
+                continue
+            log.error("job %s stopped after a worker crash (exit code %s)", j.id, exitcode)
+            j.status, j.finished, j.error_plain = "error", time.time(), plain
+            j.error_detail = f"worker process exit code {exitcode}"
+            s.add(j)
+            if j.kind == "run" and (c := s.get(Campaign, j.campaign_id)):
+                c.status = "error"
+                s.add(c)
+            s.add(Event(campaign_id=j.campaign_id, job_id=j.id, agent="account_director", status="error", message=plain))
+        s.commit()
 
 
 def _plain_error(e: Exception) -> str:

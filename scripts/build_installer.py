@@ -86,6 +86,20 @@ def iscc() -> str:
     raise SystemExit("Inno Setup 6 (ISCC.exe) not found. Set INNO_ISCC.")
 
 
+def check_runtime(internal: Path) -> None:
+    """Refuse to package an old C++ runtime: native libraries crash in it (see desktop/adteam.spec)."""
+    import pefile
+
+    pe = pefile.PE(str(internal / "msvcp140.dll"), fast_load=True)
+    pe.parse_data_directories([pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_RESOURCE"]])
+    ms = pe.VS_FIXEDFILEINFO[0].FileVersionMS
+    major, minor = ms >> 16, ms & 0xFFFF
+    pe.close()
+    if (major, minor) < (14, 40):
+        raise SystemExit(f"The bundled msvcp140.dll is {major}.{minor}, older than 14.40.")
+    print(f"C++ runtime: msvcp140.dll {major}.{minor}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--skip-frontend", action="store_true")
@@ -102,6 +116,7 @@ def main() -> None:
     if not a.skip_pyinstaller:
         run([sys.executable, "-m", "PyInstaller", str(ROOT / "desktop" / "adteam.spec"), "--noconfirm",
              "--distpath", str(BUILD / "pyinstaller"), "--workpath", str(BUILD / "work")], cwd=ROOT)
+    check_runtime(BUILD / "pyinstaller" / "AdTeam" / "_internal")
     DIST.mkdir(exist_ok=True)
     run([iscc(), f"/DAppVersion={v}", f"/DSourceDir={BUILD / 'pyinstaller' / 'AdTeam'}",
          f"/DOutDir={DIST}", str(ROOT / "desktop" / "installer.iss")], cwd=ROOT)

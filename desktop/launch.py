@@ -10,6 +10,7 @@ available it falls back to the default browser.
   notification when the run finishes or needs you, and quits once nothing is running and no
   window has talked to it for a while.
 - ``--serve-only`` runs without a window (installed-app smoke test, support).
+- ``--self-check RESULT_JSON`` tests the native voice libraries and exits (installed-app smoke test).
 """
 
 from __future__ import annotations
@@ -80,7 +81,17 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--serve-only", action="store_true", help="run without a window")
     ap.add_argument("--port", type=int, default=0)
     ap.add_argument("--token", default=None)
+    ap.add_argument("--self-check", metavar="RESULT_JSON", help="test the voice libraries and exit")
+    ap.add_argument("--self-check-sketch", action="store_true", help="also test the sketch model")
     args = ap.parse_args(argv)
+
+    if args.self_check:
+        from adteam.config import get_settings
+        from adteam.maintenance import self_check
+
+        Path(args.self_check).write_text(
+            json.dumps(self_check(get_settings(), sketch=args.self_check_sketch)), encoding="utf-8")
+        return
 
     if not args.serve_only and (url := _running_copy()):
         _window(url)  # the running copy keeps doing the work

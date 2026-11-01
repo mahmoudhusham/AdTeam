@@ -31,6 +31,13 @@ def main() -> int:
     if r.returncode != 0 or not exe.exists():
         return 1
     try:
+        # Real voice in the installed exe (the e2e suite's fake team has none): a bad bundled DLL
+        # crashes here. Uses this PC's voice add-on if it has one; without it only the libraries load.
+        result = target.parent / "self_check.json"
+        r = subprocess.run([str(exe), "--self-check", str(result)], timeout=600)
+        print(f"self-check exit {r.returncode}: {result.read_text() if result.exists() else 'no result'}", flush=True)
+        if r.returncode != 0 or not result.exists():
+            return 1
         env = {**os.environ, "ADTEAM_E2E_EXE": str(exe)}
         return subprocess.run([sys.executable, "-m", "pytest", "-m", "e2e", "tests/e2e", "-q", *extra],
                               cwd=ROOT, env=env).returncode

@@ -124,6 +124,10 @@ Fake-LLM GUI for manual poking: set `ADTEAM_STRATEGIC__PROVIDER=fake`, `ADTEAM_W
   `desktop/installer.iss` (per-user, no admin, silent with `/VERYSILENT /CURRENTUSER`). Inno Setup 6.7.3
   lives per-user in `%LOCALAPPDATA%\AdTeam-dev\InnoSetup6`. `docs/guide/` = the screenshots the user
   guide shows (bundled). `Dockerfile` + `docker-compose.yml`: optional dev setup, untested here.
+  The spec forces the VC runtime from System32 (PATH had a 2018 copy that crashed onnxruntime);
+  `AdTeam.exe --self-check result.json` tests real voice in the bundle. `installed_smoke.py`'s
+  uninstall removes a real install's Start-menu shortcut: reinstall afterwards.
+- `server.watch_worker` restarts a dead worker; `worker.note_worker_crash` resumes a job once, then errors.
 
 ## Conventions
 - Prompts are short and imperative; earlier work is passed as compact digests (`roles.d_*`), not

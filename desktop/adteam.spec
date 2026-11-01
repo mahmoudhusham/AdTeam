@@ -1,5 +1,6 @@
 # PyInstaller spec (onedir) for the installed AdTeam app. Built by scripts/build_installer.py.
 # -*- mode: python -*-
+import os
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules
@@ -50,6 +51,14 @@ a = Analysis(  # noqa: F821
     # from PyInstaller's archive on Python 3.12.0 (NameError). As plain .py files it imports fine.
     module_collection_mode={"scipy": "py"},
 )
+# PyInstaller takes the C++ runtime from the first match on PATH, which can be years old (a Java 8
+# install here gave msvcp140 14.16). Newer native libraries then crash in it with an access
+# violation (onnxruntime, used by the voice), so always ship the current system copy.
+SYSTEM32 = Path(os.environ["WINDIR"]) / "System32"
+VC_RUNTIME = {"msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll",
+              "msvcp140_codecvt_ids.dll", "vcruntime140.dll", "vcruntime140_1.dll", "concrt140.dll"}
+a.binaries = [(d, str(SYSTEM32 / d), t) if d.lower() in VC_RUNTIME and (SYSTEM32 / d).is_file() else (d, s, t)
+              for d, s, t in a.binaries]
 pyz = PYZ(a.pure)  # noqa: F821
 exe = EXE(  # noqa: F821
     pyz,

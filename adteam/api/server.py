@@ -25,6 +25,7 @@ from adteam.config import PRESETS, Settings, get_settings, project_root, save_us
 from adteam.storage import Campaign, Decision, Event, Job, session
 
 log = logging.getLogger("adteam.api")
+MAX_WORKER_RESTARTS = 5
 
 
 def frontend_dist() -> Path:
@@ -590,6 +591,29 @@ def start_worker() -> tuple[mp.Process, Any]:
     return p, stop
 
 
+def watch_worker(holder: list, stopping: threading.Event, start=start_worker, interval: float = 2.0) -> None:
+    """Restart the worker if its process dies, and tell the job it was running.
+
+    A native crash (a bad DLL, out of memory in a model) kills the process with no exception, so
+    nothing inside the worker can report it. ``holder`` is the live [process, stop flag].
+    """
+    from adteam.api.worker import note_worker_crash
+
+    crashes: dict[str, int] = {}
+    restarts = 0
+    while not stopping.wait(interval):
+        if holder[0].is_alive():
+            continue
+        code = holder[0].exitcode
+        log.error("the worker process died (exit code %s, restart %s)", code, restarts + 1)
+        give_up = restarts >= MAX_WORKER_RESTARTS
+        note_worker_crash(crashes, code, give_up=give_up)
+        if give_up:
+            return
+        restarts += 1
+        holder[:] = start()
+
+
 def serve(port: int = 0, open_browser: bool = False, token: str | None = None,
           on_ready=None, with_worker: bool = True, stop_event: threading.Event | None = None) -> None:
     """Run the API (blocking). ``on_ready(url)`` is called once it is listening."""
@@ -606,9 +630,13 @@ def serve(port: int = 0, open_browser: bool = False, token: str | None = None,
     box.port = port or free_port()
     app = create_app(token, box)
     url = f"http://127.0.0.1:{box.port}/?token={token}"
-    worker = stop = None
+    holder: list = []
+    stopping = threading.Event()
+    watcher = None
     if with_worker:
-        worker, stop = start_worker()
+        holder[:] = start_worker()
+        watcher = threading.Thread(target=watch_worker, args=(holder, stopping), daemon=True, name="adteam-watch")
+        watcher.start()
     config = uvicorn.Config(app, host="127.0.0.1", port=box.port, log_level="warning")
     server = uvicorn.Server(config)
 
@@ -631,7 +659,9 @@ def serve(port: int = 0, open_browser: bool = False, token: str | None = None,
     try:
         server.run()
     finally:
-        if stop is not None:
-            stop.set()
-        if worker is not None:
-            worker.join(timeout=5)
+        stopping.set()
+        if watcher is not None:
+            watcher.join(timeout=5)
+        if holder:
+            holder[1].set()
+            holder[0].join(timeout=5)

@@ -1,0 +1,40 @@
+# AdTeam marketing itself: a $0 (organic + creators) US launch of the app
+name: "AdTeam"
+one_liner: "A team of AI marketers that plans and makes your ad campaign, on your own PC"
+description: >
+  AdTeam is a Windows desktop app for small business owners who have no marketing team.
+  You describe your product in a short wizard, and a team of AI agents plans the campaign:
+  research, strategy, ad copy, pictures, short videos with voice and captions, a tracking
+  plan with ready-made links, and a report you can export as a PDF. You approve the brief and
+  pick the concept; built-in checks flag risky claims before anything is exported. Forecasts
+  are clearly labelled as simulated estimates. After the campaign you import your real
+  results, and the team learns from them for next time. It runs on a free AI engine on your
+  own computer, so your product details and campaigns stay on your PC. $9 per month.
+category: "Marketing software for small businesses (Windows desktop app)"
+price: {amount: 9, currency: USD}
+target_markets:
+  - {country: "US", cities: []}
+languages: [en]
+objective: launch
+budget: {amount: 0, currency: USD}
+flight: {start: "2026-11-16", end: "2026-12-15"}
+brand_voice: "Plain-spoken, friendly and honest; talks like a helpful colleague, never like a hype machine"
+must_say:
+  - "$9 per month"
+  - "Runs on your own Windows PC"
+  - "Your campaigns stay on your computer"
+must_not_say:
+  - "guaranteed results"
+  - "replaces your marketing agency"
+  - "never makes mistakes"
+  - "best marketing tool"
+  - "10x"
+competitors: ["Hiring a freelance marketer", "Doing it yourself with ChatGPT", "Canva", "Marketing agencies"]
+landing_url: ""
+assets: {logo: "", product_images: [], product_videos: []}
+constraints:
+  - "No paid ad budget: organic social, communities, creator outreach and email only"
+  - "Never present simulated forecasts as promised results; no ROI or sales-lift numbers"
+  - "No customer testimonials or user counts (there are none yet)"
+  - "Needs Windows 10 or 11 and about 8 GB of RAM; say so where it matters"
+who_buys: "US small business owners and solo founders (shops, cafés, online sellers, local services) who run their own marketing and can't afford an agency"

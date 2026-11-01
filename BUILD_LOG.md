@@ -341,3 +341,14 @@ The review fixes are done on the backend side: answering a decision after a paus
 
 **Time:** about 5 h, including four installer builds (~8 min each) and the installed-app run.
 - The real-model lean11 vs full17 experiment was **not** run (the user runs it overnight).
+
+### P7 hotfix: installed app hung at the video producer - 2026-11-01
+Found by the human's first real campaign in the installed app. The screen stayed on "video producer"; the worker had died.
+- **Cause (proven):** PyInstaller took `msvcp140.dll` 14.16 and `vcruntime140.dll` from a Java 8 install on PATH (LibericaJDK), and onnxruntime (Kokoro voice) crashes in that old runtime. Same build, voice self-check: old DLL exits `0xC0000005`, new DLL makes real speech. Only the installed app was affected. The installed-app test missed it because its fake team has no voice.
+- **Fix 1:** `desktop/adteam.spec` always ships the VC runtime from System32; `build_installer.py` refuses a bundled `msvcp140` older than 14.40.
+- **Fix 2:** `server.watch_worker` notices a dead worker and restarts it. The job resumes from its checkpoint once; a second crash of the job shows an error with Retry (`worker.note_worker_crash`). After 5 restarts it gives up and fails waiting jobs too, so nothing spins forever.
+- **New check:** `AdTeam.exe --self-check result.json` loads the native libraries and makes real speech; `installed_smoke.py` runs it before the GUI suite. Without a voice add-on (CI) it only loads the libraries.
+- **Results:** pytest 161 passed, e2e 11/11 in dev, 11/11 against the installed app, ruff clean. Frontend not touched, so its lint/test/build were not rerun.
+- **Not verified:** the sketch model in the fixed build. Its check failed allocating memory during inference (about 900 MB free), a normal Python error that falls back to motion graphics. No full real-model campaign has been rerun in the installed app yet.
+- **Known side effect:** `installed_smoke.py` shares the app's AppId, so its uninstall removes the Start-menu shortcut and uninstall entry of a real install on the same PC. Reinstalling restores them.
+
