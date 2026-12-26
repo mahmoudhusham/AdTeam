@@ -1,0 +1,43 @@
+{
+  "teams": {
+    "full17": {
+      "runs": 4,
+      "minutes": 31.322916666666668,
+      "calls": 33.5,
+      "tokens": 12355.0,
+      "retries": 0.0,
+      "critic_strategy": 3.3499999999999996,
+      "critic_concept": 3.25,
+      "critic": 3.3325,
+      "sim_p50": 176.12908609469503,
+      "wins": 0,
+      "compared": 0
+    },
+    "lean11": {
+      "runs": 4,
+      "minutes": 27.792916666666667,
+      "calls": 29.25,
+      "tokens": 11348.0,
+      "retries": 0.0,
+      "critic_strategy": 3.8,
+      "critic_concept": 2.75,
+      "critic": 3.625,
+      "sim_p50": 180.92593913591355,
+      "wins": 0,
+      "compared": 0
+    }
+  },
+  "recommendation": {
+    "decisive": 0,
+    "wins": {
+      "full17": 0,
+      "lean11": 0
+    },
+    "needed": 6,
+    "verdict": "keep",
+    "text": "Keep lean11 as the default for now. Only 0 of the 6 blind ratings needed have been made, so the data can't yet support a change. Rate more pairs on the Compare page."
+  },
+  "runs": 8,
+  "ratings": 0,
+  "pipeline_check_only": false
+}
